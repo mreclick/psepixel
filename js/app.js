@@ -134,6 +134,9 @@
     cam: { zoom: 8, ox: 0, oy: 0 },
     onion: false, grid: false, gridW: 16, gridH: 16, loop: true, timelineVisible: true,
     confirmCloseTabs: true, showTabClose: true,
+    dockW: 220, timelineH: 176,
+    panels: { colorbar: true, palette: true, color: true, preview: true },
+    panelHeights: {},
     playing: false, playFrame: 0, playAcc: 0, playLast: 0, playRaf: 0,
     dirty: false,
     hover: { x: -1, y: -1, inside: false },
@@ -156,6 +159,19 @@
       if (typeof s.confirmCloseTabs === 'boolean') state.confirmCloseTabs = s.confirmCloseTabs;
       if (typeof s.showTabClose === 'boolean') state.showTabClose = s.showTabClose;
       if (typeof s.pixelPerfect === 'boolean') state.pixelPerfect = s.pixelPerfect;
+      if (s.dockW >= 160 && s.dockW <= 480) state.dockW = Math.round(s.dockW);
+      if (s.timelineH >= 90 && s.timelineH <= 520) state.timelineH = Math.round(s.timelineH);
+      if (s.panels && typeof s.panels === 'object') {
+        Object.keys(state.panels).forEach(function (k) {
+          if (typeof s.panels[k] === 'boolean') state.panels[k] = s.panels[k];
+        });
+      }
+      if (s.panelHeights && typeof s.panelHeights === 'object') {
+        Object.keys(state.panels).forEach(function (k) {
+          const h = s.panelHeights[k];
+          if (h >= 36 && h <= 460) state.panelHeights[k] = Math.round(h);
+        });
+      }
     } catch (e) {}
   }
   function saveSettings() {
@@ -163,7 +179,8 @@
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
         gridW: state.gridW, gridH: state.gridH, grid: state.grid,
         confirmCloseTabs: state.confirmCloseTabs, showTabClose: state.showTabClose,
-        pixelPerfect: state.pixelPerfect
+        pixelPerfect: state.pixelPerfect, dockW: state.dockW, timelineH: state.timelineH,
+        panels: state.panels, panelHeights: state.panelHeights
       }));
     } catch (e) {}
   }
@@ -2736,12 +2753,112 @@
     toast('Grid ' + (state.grid ? 'on (' + state.gridW + '×' + state.gridH + ')' : 'off'));
   }
 
+  const DOCK_PANELS = { colorbar: 'colorbar-panel', palette: 'palette-panel', color: 'color-panel', preview: 'preview-panel' };
+
+  function applyDockSize() {
+    document.documentElement.style.setProperty('--dock-w', (state.dockW || 220) + 'px');
+    document.documentElement.style.setProperty('--timeline-h', (state.timelineH || 176) + 'px');
+    Object.keys(DOCK_PANELS).forEach(function (k) {
+      const el = $(DOCK_PANELS[k]); if (!el) return;
+      const h = state.panelHeights && state.panelHeights[k];
+      el.style.height = h ? (h + 'px') : '';
+    });
+  }
+
+  function applyPanelVisibility() {
+    Object.keys(DOCK_PANELS).forEach(function (k) {
+      const el = $(DOCK_PANELS[k]); if (!el) return;
+      el.hidden = state.panels[k] === false;
+    });
+    const tl = $('timeline'); if (tl) tl.classList.toggle('hidden', !state.timelineVisible);
+  }
+
+  function togglePanel(key) {
+    if (!(key in DOCK_PANELS)) return;
+    state.panels[key] = state.panels[key] === false;
+    applyPanelVisibility();
+    saveSettings();
+    refreshMenus();
+    if (doc) { measureViewport(); requestRender(); }
+  }
+
+  function bindDockUI() {
+    document.querySelectorAll('.dock-close[data-panel]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const id = btn.dataset.panel;
+        Object.keys(DOCK_PANELS).forEach(function (k) { if (DOCK_PANELS[k] === id) togglePanel(k); });
+      });
+    });
+    const hideTl = $('btn-hide-timeline');
+    if (hideTl) hideTl.addEventListener('click', function () {
+      state.timelineVisible = false;
+      applyPanelVisibility(); saveSettings(); refreshMenus();
+      setTimeout(function () { if (doc) { measureViewport(); fitView(); } }, 0);
+    });
+    const dr = $('dock-resizer');
+    if (dr) dr.addEventListener('pointerdown', function (ev) {
+      ev.preventDefault();
+      const startX = ev.clientX, startW = state.dockW || 220;
+      const move = function (e) {
+        state.dockW = clamp(Math.round(startW + (e.clientX - startX)), 160, 480);
+        applyDockSize(); measureViewport(); requestRender();
+      };
+      const up = function () {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        saveSettings();
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+    document.querySelectorAll('.dock-panel').forEach(function (panel) {
+      const rz = panel.querySelector('.panel-resizer'); if (!rz) return;
+      let key = null;
+      Object.keys(DOCK_PANELS).forEach(function (k) { if (DOCK_PANELS[k] === panel.id) key = k; });
+      rz.addEventListener('pointerdown', function (ev) {
+        ev.preventDefault();
+        const startY = ev.clientY, startH = panel.getBoundingClientRect().height;
+        const move = function (e) {
+          const h = clamp(Math.round(startH + (e.clientY - startY)), 36, 460);
+          panel.style.height = h + 'px';
+          if (key) state.panelHeights[key] = h;
+        };
+        const up = function () {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+          saveSettings();
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+      });
+    });
+    const tr = $('timeline-resizer');
+    if (tr) tr.addEventListener('pointerdown', function (ev) {
+      ev.preventDefault();
+      const startY = ev.clientY, startH = state.timelineH || 176;
+      const move = function (e) {
+        state.timelineH = clamp(Math.round(startH + (startY - e.clientY)), 90, 520);
+        applyDockSize(); if (doc) { measureViewport(); requestRender(); }
+      };
+      const up = function () {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        saveSettings();
+        if (doc) fitView();
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+  }
+
   function toggleTimeline() {
     state.timelineVisible = !state.timelineVisible;
-    $('timeline').classList.toggle('hidden', !state.timelineVisible);
+    applyPanelVisibility();
+    saveSettings();
     refreshMenus();
     // give the layout a moment to settle, then re-fit the sprite in the new viewport
-    setTimeout(function () { if (doc) fitView(); }, 0);
+    setTimeout(function () { if (doc) { measureViewport(); fitView(); } }, 0);
   }
 
   function initTimeline() {
@@ -2808,6 +2925,10 @@
     setMenuLabel('toggle-onion', null, state.onion, false);
     setMenuLabel('toggle-grid', 'Grid (' + state.gridW + '×' + state.gridH + ')', state.grid, false);
     setMenuLabel('toggle-timeline', null, state.timelineVisible, false);
+    setMenuLabel('toggle-panel-colorbar', null, state.panels.colorbar !== false, false);
+    setMenuLabel('toggle-panel-palette', null, state.panels.palette !== false, false);
+    setMenuLabel('toggle-panel-color', null, state.panels.color !== false, false);
+    setMenuLabel('toggle-panel-preview', null, state.panels.preview !== false, false);
   }
 
   function initMenus() {
@@ -2848,7 +2969,8 @@
   }
 
   function runAction(action) {
-    if (!doc && action !== 'new' && action !== 'open' && action !== 'shortcuts' && action !== 'about' && action !== 'login' && action !== 'save-account' && action !== 'settings' && action !== 'grid-settings') return;
+    const panelToggle = action.indexOf('toggle-panel-') === 0;
+    if (!doc && action !== 'new' && action !== 'open' && action !== 'shortcuts' && action !== 'about' && action !== 'login' && action !== 'save-account' && action !== 'settings' && action !== 'grid-settings' && !panelToggle) return;
     switch (action) {
       case 'new': newSpriteDialog(); break;
       case 'open': $('file-open').click(); break;
@@ -2856,6 +2978,10 @@
       case 'save-as': saveAsDialog(); break;
       case 'settings': settingsDialog('general'); break;
       case 'grid-settings': settingsDialog('grid'); break;
+      case 'toggle-panel-colorbar': togglePanel('colorbar'); break;
+      case 'toggle-panel-palette': togglePanel('palette'); break;
+      case 'toggle-panel-color': togglePanel('color'); break;
+      case 'toggle-panel-preview': togglePanel('preview'); break;
       case 'export-png': exportPng(); break;
       case 'export-sheet': exportSheetDialog(); break;
       case 'export-gif': exportGif(); break;
@@ -4149,6 +4275,9 @@
     initToolbar();
     initMenus();
     initTimeline();
+    bindDockUI();
+    applyDockSize();
+    applyPanelVisibility();
     bindFileUI();
     bindKeyboard();
     bindResize();

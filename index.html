@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pseprite</title>
 <link rel="icon" type="image/png" href="assets/icon32.png">
-<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
 <div id="app">
@@ -116,7 +116,12 @@
           <button class="mi" data-action="toggle-grid"><span>Grid (16×16)</span><kbd>Ctrl+'</kbd></button>
           <button class="mi" data-action="grid-settings"><span>Grid Settings…</span></button>
           <button class="mi" data-action="toggle-onion"><span>Onion Skin</span></button>
-          <button class="mi" data-action="toggle-timeline"><span>Show / Hide Timeline</span><kbd>Tab</kbd></button>
+          <div class="sep"></div>
+          <button class="mi" data-action="toggle-panel-colorbar"><span>Color Bar</span></button>
+          <button class="mi" data-action="toggle-panel-palette"><span>Palette</span></button>
+          <button class="mi" data-action="toggle-panel-color"><span>Color</span></button>
+          <button class="mi" data-action="toggle-panel-preview"><span>Preview</span></button>
+          <button class="mi" data-action="toggle-timeline"><span>Timeline</span><kbd>Tab</kbd></button>
         </div>
       </div>
       <div class="menu" data-menu="help">
@@ -179,7 +184,7 @@
 
     <aside id="rightdock">
       <section class="dock-panel" id="colorbar-panel">
-        <div class="dock-title">Color Bar</div>
+        <div class="dock-title"><span>Color Bar</span><button class="dock-close" data-panel="colorbar-panel" title="Hide Color Bar">✕</button></div>
         <div id="colorbar">
           <div class="cb-swatches">
             <button id="swatch-fg" class="swatch" title="Foreground color (left click)"></button>
@@ -192,36 +197,42 @@
             <button id="cb-right" class="cb-arrow" title="Scroll palette">▶</button>
           </div>
         </div>
+        <div class="panel-resizer" title="Drag to resize"></div>
       </section>
 
       <section class="dock-panel" id="palette-panel">
-        <div class="dock-title">Palette <span id="palette-name" class="dim"></span></div>
+        <div class="dock-title"><span>Palette <span id="palette-name" class="dim"></span></span><button class="dock-close" data-panel="palette-panel" title="Hide Palette">✕</button></div>
         <div class="palette-controls">
           <select id="palette-select" title="Choose a palette"></select>
           <button id="btn-palette-import" class="mini-btn" title="Import palette (.gpl, .hex)">📂</button>
           <button id="btn-palette-add" class="mini-btn" title="Append foreground color to the palette">＋</button>
         </div>
         <div id="palette-grid" class="palette-grid"></div>
+        <div class="panel-resizer" title="Drag to resize"></div>
       </section>
 
       <section class="dock-panel" id="color-panel">
-        <div class="dock-title">Color</div>
+        <div class="dock-title"><span>Color</span><button class="dock-close" data-panel="color-panel" title="Hide Color">✕</button></div>
         <div class="color-fields">
           <label class="hex-row">HEX <input id="color-hex" type="text" maxlength="9" spellcheck="false" autocomplete="off"></label>
           <input id="color-native" type="color" title="System color picker">
           <label class="alpha-row"><span>A</span><input id="color-alpha" type="range" min="0" max="255" value="255"><span id="color-alpha-val" class="num">255</span></label>
         </div>
+        <div class="panel-resizer" title="Drag to resize"></div>
       </section>
 
       <section class="dock-panel" id="preview-panel">
-        <div class="dock-title">Preview</div>
+        <div class="dock-title"><span>Preview</span><button class="dock-close" data-panel="preview-panel" title="Hide Preview">✕</button></div>
         <div id="preview-wrap"><canvas id="preview-canvas" width="232" height="96"></canvas></div>
+      <div class="panel-resizer" title="Drag to resize"></div>
       </section>
+      <div id="dock-resizer" title="Drag to resize"></div>
     </aside>
   </main>
 
   <!-- ============================ Timeline ============================ -->
   <section id="timeline" aria-label="Timeline">
+    <div id="timeline-resizer" title="Drag to resize"></div>
     <div id="tl-left">
       <div id="tl-controls">
         <button id="btn-first" class="skin-ico" data-sprite="ani_first" title="First frame"></button>
@@ -232,6 +243,7 @@
         <span class="tl-spacer"></span>
         <button id="btn-onion" class="skin-ico" data-sprite="timeline_onionskin" title="Onion skin"></button>
         <button id="btn-loop" class="skin-ico" data-sprite="timeline_continuous" title="Loop playback"></button>
+        <button id="btn-hide-timeline" class="dock-close tl-close" title="Hide Timeline">✕</button>
       </div>
       <div id="tl-layers"></div>
     </div>
@@ -262,11 +274,11 @@
 <input type="file" id="file-open" hidden accept=".ase,.aseprite,.png,.gif,.jpg,.jpeg,.webp,.bmp,.gpl,.hex,.txt">
 <input type="file" id="file-palette" hidden accept=".gpl,.hex,.txt,.ase,.aseprite">
 
-<script src="js/config.js?v=12"></script>
-<script src="js/palettes.js?v=12"></script>
-<script src="js/engine.js?v=12"></script>
-<script src="js/ase.js?v=12"></script>
-<script src="js/gif.js?v=12"></script>
-<script src="js/app.js?v=12"></script>
+<script src="js/config.js?v=13"></script>
+<script src="js/palettes.js?v=13"></script>
+<script src="js/engine.js?v=13"></script>
+<script src="js/ase.js?v=13"></script>
+<script src="js/gif.js?v=13"></script>
+<script src="js/app.js?v=13"></script>
 </body>
 </html>
