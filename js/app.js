@@ -3811,6 +3811,14 @@
       const name = targetDoc.name || 'Sprite';
       map[name] = u8ToB64(bytes);
       writeLocalSprites(map);
+      const tab = openTabs.find(function (t) { return t.doc === targetDoc; });
+      if (tab) tab.dirty = false;
+      if (targetDoc === doc) {
+        state.dirty = false;
+        updateTitle();
+        refreshMenus();
+      }
+      renderTabs();
       toast('Saved "' + name + '" in this browser', 'ok');
       refreshHomeLocal();
       if (cb) cb();
@@ -4333,7 +4341,15 @@
       const files = ev.dataTransfer.files;
       if (files && files.length) openFileObject(files[0]);
     });
-    /* no local session persistence: every visit starts fresh on Home */
+    window.addEventListener('beforeunload', function (ev) {
+      const anyDirty = (doc && state.dirty) || openTabs.some(function (t) { return t.dirty; });
+      if (anyDirty) {
+        const msg = 'You have unsaved sprite changes. Leave the site?';
+        ev.preventDefault();
+        ev.returnValue = msg;
+        return msg;
+      }
+    });
   }
 
   function measureViewport() {
