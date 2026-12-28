@@ -483,10 +483,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px d
 .home-news-item { line-height: 1.5; }
 .home-news-item b { color: var(--text-hi); }
 
-#app.home-active #contextbar,
 #app.home-active #toolbar,
-#app.home-active #rightdock,
-#app.home-active #timeline { display: none !important; }
+#app.home-active #rightdock { display: none; }
+#app.home-active #contextbar,
+#app.home-active #timeline {
+  visibility: hidden; height: 0; min-height: 0; max-height: 0;
+  padding: 0; border: 0; overflow: hidden; pointer-events: none;
+}
 #app.home-active { grid-template-rows: 23px 0 minmax(0, 1fr) 0 21px; }
 #app.home-active #workspace { grid-template-columns: minmax(0, 1fr); }
 

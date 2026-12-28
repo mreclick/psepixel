@@ -4,3 +4,6 @@ ses_*.json
 # OS / editor cruft
 .DS_Store
 Thumbs.db
+
+# browser tool artifacts
+.multitool/
