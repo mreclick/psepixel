@@ -8,6 +8,6 @@
  * 3. Fill in both fields below. Leave them empty to keep sign-in disabled (guest mode).
  */
 window.PSEPRITE_CONFIG = {
-  githubClientId: "",
-  oauthProxyUrl: ""
+  githubClientId: "Ov23liM43Z9VlCSAZR76",
+  oauthProxyUrl: "https://pseprite-auth.ccvcvcvcv490.workers.dev/"
 };
