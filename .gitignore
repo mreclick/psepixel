@@ -1,0 +1,6 @@
+# OpenCode session logs — never publish
+ses_*.json
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
