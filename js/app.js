@@ -4104,7 +4104,7 @@
       const json = {
         frames: metaFrames,
         meta: {
-          app: 'Pseprite', version: '1.0', image: base + '.png', format: 'RGBA8888',
+          app: 'Pseprite', version: '1.2.0', image: base + '.png', format: 'RGBA8888',
           size: { w: sheetW, h: sheetH }, scale: '1',
           frameTags: (doc.tags || []).map(function (t) {
             return { name: t.name, from: t.from, to: t.to, direction: dirs[t.direction] || 'forward' };
