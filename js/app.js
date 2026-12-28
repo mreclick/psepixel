@@ -368,7 +368,7 @@
             'a token, and fill in <code>js/config.js</code> (<code>githubClientId</code> and <code>oauthProxyUrl</code>). ' +
             'Step-by-step instructions are in the README section <b>GitHub sign-in</b>.</p>' +
             '<p>Meanwhile your tabs and sprites are <b>autosaved in this browser</b> and survive page reloads. ' +
-            'Use <code>File → Download .aseprite</code> to keep a copy as a file.</p>',
+            'Use <code>File → Save Sprite File</code> to keep a copy as a file.</p>',
           buttons: [{ label: 'OK', primary: true }]
         });
         return;
@@ -521,7 +521,7 @@
       names.forEach(function (name) {
         const b = document.createElement('button');
         b.className = 'home-saved-item';
-        b.textContent = name + '.aseprite';
+        b.textContent = name;
         b.addEventListener('click', async function () {
           try {
             const bytes = b64ToU8(data[name]);
@@ -561,7 +561,7 @@
       document.title = 'Pseprite';
       return;
     }
-    const name = ensureExt(doc.name, '.aseprite');
+    const name = doc.name || 'Sprite';
     document.title = (state.dirty ? '• ' : '') + name + ' — Pseprite';
     const active = document.querySelector('#tabs .doc-tab.active');
     if (active) {
@@ -2893,7 +2893,7 @@
       '<div>' +
       '<h4>File &amp; Edit</h4><table class="keys-table"><tbody>' +
       rows([
-        ['Ctrl+N', 'New Sprite'], ['Ctrl+O', 'Open File'], ['Ctrl+S', 'Download .aseprite'],
+        ['Ctrl+N', 'New Sprite'], ['Ctrl+O', 'Open File'], ['Ctrl+S', 'Save Sprite File'],
         ['Ctrl+Shift+E', 'Export PNG'], ['Ctrl+Z', 'Undo'], ['Ctrl+Y / Ctrl+Shift+Z', 'Redo'],
         ['Ctrl+X / C / V', 'Cut / Copy / Paste'], ['Delete', 'Clear selection or layer'],
         ['Ctrl+A', 'Select All'], ['Ctrl+D / Esc', 'Deselect'], ['Ctrl+Shift+I', 'Invert Selection'],
@@ -2940,9 +2940,9 @@
   function aboutDialog() {
     const body =
       '<p><b>Pseprite</b> is an independently written pixel-art editor that runs entirely in your browser — no installation, no external libraries and no network requests.</p>' +
-      '<p>It opens and writes real <code>.aseprite / .ase</code> files, keeps layers, frames, palettes and blend modes, and exports PNG, sprite sheets (PNG + JSON) and animated GIFs.</p>' +
+      '<p>It opens, edits and saves images — PNG, GIF, JPG, WebP, BMP and more — and can also open and save layered sprite files. It keeps layers, frames, palettes and blend modes, and exports PNG, sprite sheets (PNG + JSON) and animated GIFs.</p>' +
       '<p>All application code is written from scratch in JavaScript: the drawing engine, the file-format reader/writer and the interface. The bundled dark theme skin is used under CC-BY-4.0 and the community palettes keep their authors\' credits — see the README for details.</p>' +
-      '<p><b>Autosave:</b> your open tabs and sprites are autosaved in this browser and restored after a reload. Use <code>File → Download .aseprite</code> (Ctrl+S) to keep a copy as a file, and sign in with GitHub to save sprites to your account.</p>' +
+      '<p><b>Autosave:</b> your open tabs and sprites are autosaved in this browser and restored after a reload. Use <code>File → Save Sprite File</code> (Ctrl+S) to keep a copy as a file, and sign in with GitHub to save sprites to your account.</p>' +
       '<p class="dim">Pseprite is an independent, self-written project.</p>';
     openModal({
       title: 'About Pseprite', body: body, width: 520,
@@ -3088,12 +3088,12 @@
     openTabs.forEach(function (t, i) {
       const el = document.createElement('div');
       el.className = 'tab doc-tab' + (i === activeTab ? ' active' : '');
-      el.title = ensureExt(t.doc.name, '.aseprite');
+      el.title = t.doc.name || 'Sprite';
         el.innerHTML = '<img src="assets/icon16.png" width="10" height="10" alt="" class="tab-icon">' +
         '<span class="tab-name"></span>' +
         '<span class="tab-mod' + (t.dirty ? ' visible' : '') + '" title="Unsaved changes">•</span>' +
         '<button class="tab-close" title="Close tab">✕</button>';
-      el.querySelector('.tab-name').textContent = ensureExt(t.doc.name, '.aseprite');
+      el.querySelector('.tab-name').textContent = t.doc.name || 'Sprite';
       el.addEventListener('click', function (ev) {
         if (ev.target && ev.target.closest && ev.target.closest('.tab-close')) return;
         activateTab(i);
@@ -3358,7 +3358,7 @@
             applyPalette(res.palette, 'custom', 'Import Palette');
             toast('"' + file.name + '" is a palette — loaded ' + res.palette.length + ' colors', 'ok');
           } else {
-            toast('This .ase file has no sprite and no palette', 'error');
+            toast('This file has no sprite and no palette', 'error');
           }
           return;
         }
@@ -3415,10 +3415,10 @@
       state.dirty = false;
       updateTitle();
       refreshMenus();
-      toast('Downloaded ' + name, 'ok');
+      toast('Saved ' + (stripExt(doc.name) || 'Sprite'), 'ok');
     } catch (err) {
       console.error(err);
-      toast('Could not save .aseprite: ' + (err && err.message ? err.message : err), 'error');
+      toast('Could not save sprite file: ' + (err && err.message ? err.message : err), 'error');
     }
   }
 

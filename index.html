@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pseprite</title>
 <link rel="icon" type="image/png" href="assets/icon32.png">
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 <div id="app">
@@ -20,7 +20,7 @@
           <button class="mi" data-action="new"><span>New Sprite…</span><kbd>Ctrl+N</kbd></button>
           <button class="mi" data-action="open"><span>Open File…</span><kbd>Ctrl+O</kbd></button>
           <div class="sep"></div>
-          <button class="mi" data-action="save-ase"><span>Download .aseprite</span><kbd>Ctrl+S</kbd></button>
+          <button class="mi" data-action="save-ase"><span>Save Sprite File</span><kbd>Ctrl+S</kbd></button>
           <button class="mi" data-action="export-png"><span>Export PNG (Current Frame)</span><kbd>Ctrl+Shift+E</kbd></button>
           <button class="mi" data-action="export-sheet"><span>Export Sprite Sheet (PNG + JSON)</span></button>
           <button class="mi" data-action="export-gif"><span>Export Animated GIF</span></button>
@@ -164,7 +164,7 @@
           <div class="home-section">
             <div class="home-title">News</div>
             <div class="home-panel home-news">
-              <div class="home-news-item"><b>Pseprite 1.0</b><br>Pixel-art editor in your browser — opens, edits and saves real <code>.aseprite</code> files.</div>
+              <div class="home-news-item"><b>Pseprite 1.0</b><br>Pixel-art editor in your browser — opens, edits and saves images: PNG, GIF, JPG, WebP, BMP and more.</div>
               <div class="home-news-item"><b>Tabs &amp; autosave</b><br>Your tabs and sprites are kept in this browser between page reloads.</div>
               <div class="home-news-item"><b>About</b><br>Pseprite is an independently written pixel-art editor. Credits are in the README.</div>
             </div>
@@ -194,7 +194,7 @@
         <div class="dock-title">Palette <span id="palette-name" class="dim"></span></div>
         <div class="palette-controls">
           <select id="palette-select" title="Choose a palette"></select>
-          <button id="btn-palette-import" class="mini-btn" title="Import palette (.gpl, .hex, .ase)">📂</button>
+          <button id="btn-palette-import" class="mini-btn" title="Import palette (.gpl, .hex)">📂</button>
           <button id="btn-palette-add" class="mini-btn" title="Append foreground color to the palette">＋</button>
         </div>
         <div id="palette-grid" class="palette-grid"></div>
@@ -250,7 +250,7 @@
   </footer>
 </div>
 
-<div id="drop-overlay" hidden><div>Drop the file to open it<br><small>.aseprite · .ase · .png · .gif · .jpg · .gpl · .hex</small></div></div>
+<div id="drop-overlay" hidden><div>Drop the image to open it<br><small>PNG · GIF · JPG · WebP · BMP · palettes</small></div></div>
 <div id="modal-root"></div>
 <div id="toasts"></div>
 <div id="ctx-menu" class="ctx-menu" hidden></div>
@@ -258,11 +258,11 @@
 <input type="file" id="file-open" hidden accept=".ase,.aseprite,.png,.gif,.jpg,.jpeg,.webp,.bmp,.gpl,.hex,.txt">
 <input type="file" id="file-palette" hidden accept=".gpl,.hex,.txt,.ase,.aseprite">
 
-<script src="js/config.js?v=4"></script>
-<script src="js/palettes.js?v=4"></script>
-<script src="js/engine.js?v=4"></script>
-<script src="js/ase.js?v=4"></script>
-<script src="js/gif.js?v=4"></script>
-<script src="js/app.js?v=4"></script>
+<script src="js/config.js?v=5"></script>
+<script src="js/palettes.js?v=5"></script>
+<script src="js/engine.js?v=5"></script>
+<script src="js/ase.js?v=5"></script>
+<script src="js/gif.js?v=5"></script>
+<script src="js/app.js?v=5"></script>
 </body>
 </html>

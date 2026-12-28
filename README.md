@@ -10,7 +10,7 @@ no build step.
 
 ## Features
 
-- **Real `.aseprite` / `.ase` files** — opens and saves the standard pixel-art `.aseprite`/`.ase` format (RGBA, Grayscale and Indexed cels; raw, linked and zlib-compressed cels; layers, frames, tags, palettes and blend modes).
+- **Images and sprite files** — opens PNG, GIF, JPG, WebP and BMP images, and can also open and save layered sprite files (`.aseprite` / `.ase` too: RGBA, Grayscale and Indexed cels; layers, frames, tags, palettes and blend modes).
 - **Exports** — PNG (current frame), sprite sheet (PNG + JSON), animated GIF (GIF89a encoder included).
 - **Painting tools** — pencil, eraser, eye dropper, paint bucket, gradient, line, rectangle, ellipse, lasso, magic wand, rectangular/elliptical selection, move, hand, zoom, spray, blur, jumble, text.
 - **Timeline** — layers and frames, onion skin, playback, per-frame durations.
