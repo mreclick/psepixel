@@ -132,7 +132,7 @@
     layerId: 1,
     frame: 0,
     cam: { zoom: 8, ox: 0, oy: 0 },
-    onion: false, grid: false, gridW: 16, gridH: 16, loop: true, timelineVisible: true,
+    onion: false, grid: false, gridW: 16, gridH: 16, gridColor: '#ffffff', gridAlpha: 0.22, loop: true, timelineVisible: true,
     confirmCloseTabs: true, showTabClose: true,
     dockW: 220, timelineH: 176,
     panels: { colorbar: true, palette: true, color: true, preview: true },
@@ -156,6 +156,8 @@
       if (s.gridW >= 1 && s.gridW <= 512) state.gridW = Math.round(s.gridW);
       if (s.gridH >= 1 && s.gridH <= 512) state.gridH = Math.round(s.gridH);
       if (typeof s.grid === 'boolean') state.grid = s.grid;
+      if (typeof s.gridColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.gridColor)) state.gridColor = s.gridColor;
+      if (typeof s.gridAlpha === 'number' && s.gridAlpha >= 0.05 && s.gridAlpha <= 1) state.gridAlpha = s.gridAlpha;
       if (typeof s.confirmCloseTabs === 'boolean') state.confirmCloseTabs = s.confirmCloseTabs;
       if (typeof s.showTabClose === 'boolean') state.showTabClose = s.showTabClose;
       if (typeof s.pixelPerfect === 'boolean') state.pixelPerfect = s.pixelPerfect;
@@ -178,6 +180,7 @@
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
         gridW: state.gridW, gridH: state.gridH, grid: state.grid,
+        gridColor: state.gridColor, gridAlpha: state.gridAlpha,
         confirmCloseTabs: state.confirmCloseTabs, showTabClose: state.showTabClose,
         pixelPerfect: state.pixelPerfect, dockW: state.dockW, timelineH: state.timelineH,
         panels: state.panels, panelHeights: state.panelHeights
@@ -591,7 +594,7 @@
             const res = await Ase.parse(bytes.buffer);
             if (res.doc && res.doc.width && res.doc.height) {
               res.doc.name = name;
-              openDocTab(res.doc, null);
+              setDoc(res.doc, null);
               toast('Opened ' + name + ' from GitHub', 'ok');
             } else toast('Saved item has no sprite', 'error');
           } catch (err) { toast('Could not open saved sprite: ' + (err && err.message ? err.message : err), 'error'); }
@@ -756,7 +759,8 @@
       const gw = Math.max(1, Math.round(state.gridW || 16)), gh = Math.max(1, Math.round(state.gridH || 16));
       ctx.save();
       ctx.beginPath(); ctx.rect(ox, oy, sw, sh); ctx.clip();
-      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      const gc = E.hexToRgba(state.gridColor || '#ffffff');
+      ctx.strokeStyle = 'rgba(' + gc[0] + ',' + gc[1] + ',' + gc[2] + ',' + (state.gridAlpha == null ? 0.22 : state.gridAlpha) + ')';
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let gx = gw; gx < W; gx += gw) { const px = Math.round(ox + gx * z) + 0.5; ctx.moveTo(px, oy); ctx.lineTo(px, oy + sh); }
@@ -2976,6 +2980,7 @@
       case 'open': $('file-open').click(); break;
       case 'save-ase': exportAse(); break;
       case 'save-as': saveAsDialog(); break;
+      case 'save-local': saveDocLocally(); break;
       case 'settings': settingsDialog('general'); break;
       case 'grid-settings': settingsDialog('grid'); break;
       case 'toggle-panel-colorbar': togglePanel('colorbar'); break;
@@ -3187,9 +3192,11 @@
         '<div class="form-grid">' +
           '<label>Grid width (px)</label><input type="number" id="set-gw" min="1" max="512" step="1" value="' + state.gridW + '">' +
           '<label>Grid height (px)</label><input type="number" id="set-gh" min="1" max="512" step="1" value="' + state.gridH + '">' +
+          '<label>Grid color</label><input type="color" id="set-grid-color" value="' + (state.gridColor || '#ffffff') + '">' +
+          '<label>Grid opacity</label><input type="range" id="set-grid-alpha" min="5" max="100" step="1" value="' + Math.round((state.gridAlpha == null ? 0.22 : state.gridAlpha) * 100) + '">' +
         '</div>' +
         '<label class="settings-check"><input type="checkbox" id="set-grid-show"' + (state.grid ? ' checked' : '') + '> Show grid</label>' +
-        '<div class="form-note">Grid cell size used by View → Grid (Ctrl+\').</div>' +
+        '<div class="form-note">Grid cell size, color and opacity used by View → Grid (Ctrl+\').</div>' +
       '</div>' +
       '<div class="settings-panel" data-panel="tabs">' +
         '<label class="settings-check"><input type="checkbox" id="set-confirm-close"' + (state.confirmCloseTabs !== false ? ' checked' : '') + '> Confirm closing tabs with unsaved changes</label>' +
@@ -3210,6 +3217,8 @@
           if (!(gw >= 1 && gw <= 512 && gh >= 1 && gh <= 512)) { toast('Grid size must be between 1 and 512 px', 'error'); return false; }
           state.gridW = gw; state.gridH = gh;
           state.grid = form.querySelector('#set-grid-show').checked;
+          state.gridColor = form.querySelector('#set-grid-color').value || '#ffffff';
+          state.gridAlpha = clamp((+form.querySelector('#set-grid-alpha').value || 22) / 100, 0.05, 1);
           state.confirmCloseTabs = form.querySelector('#set-confirm-close').checked;
           state.showTabClose = form.querySelector('#set-show-close').checked;
           state.pixelPerfect = form.querySelector('#set-pp').checked;
@@ -3724,13 +3733,18 @@
     if (state.stroke && idx === activeTab) { toast('Finish the current stroke before closing the tab'); return; }
     const dirty = idx === activeTab ? state.dirty : t.dirty;
     if (dirty && state.confirmCloseTabs !== false) {
+      const targetDoc = idx === activeTab ? doc : t.doc;
       openModal({
         title: 'Close Sprite',
-        width: 430,
+        width: 460,
         body: '<p>The sprite <b>' + esc(t.doc.name || 'Sprite') + '</b> has unsaved changes.</p>' +
-          '<p>If you close this tab, its changes will be lost. Save it to your GitHub account or download a copy first if you want to keep them.</p>',
+          '<p>Do you want to save it in this browser before closing? You can also close without saving — its changes will be lost.</p>',
         buttons: [
           { label: 'Cancel' },
+          { label: 'Save Locally', primary: true, onClick: function (close) {
+              saveToBrowser(targetDoc, function () { close(); closeTabForce(idx); });
+              return false;
+            } },
           { label: 'Close Tab', danger: true, onClick: function () { closeTabForce(idx); } }
         ]
       });
@@ -3779,9 +3793,86 @@
     if (typeof Auth !== 'undefined' && Auth.updateUI) Auth.updateUI();
   }
 
+  const LOCAL_SPRITES_KEY = 'pseprite.localSprites.v1';
+
+  function readLocalSprites() {
+    try { return JSON.parse(localStorage.getItem(LOCAL_SPRITES_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  function writeLocalSprites(map) {
+    localStorage.setItem(LOCAL_SPRITES_KEY, JSON.stringify(map));
+  }
+
+  async function saveToBrowser(targetDoc, cb) {
+    if (!targetDoc) { if (cb) cb(); return; }
+    try {
+      const bytes = await Ase.serialize(targetDoc);
+      const map = readLocalSprites();
+      const name = targetDoc.name || 'Sprite';
+      map[name] = u8ToB64(bytes);
+      writeLocalSprites(map);
+      toast('Saved "' + name + '" in this browser', 'ok');
+      refreshHomeLocal();
+      if (cb) cb();
+    } catch (err) {
+      console.error(err);
+      toast('Could not save locally: ' + (err && err.message ? err.message : err), 'error');
+    }
+  }
+
+  async function saveDocLocally() {
+    if (!doc) return;
+    await saveToBrowser(doc);
+  }
+
+  function refreshHomeLocal() {
+    const listEl = $('home-local-list');
+    if (!listEl) return;
+    const map = readLocalSprites();
+    const names = Object.keys(map).sort(function (a, b) { return a.localeCompare(b); });
+    if (!names.length) {
+      listEl.innerHTML = '<div class="home-note">No sprites saved in this browser yet. Use <b>File → Save Locally</b> (or Save Locally when closing a tab).</div>';
+      return;
+    }
+    listEl.innerHTML = '';
+    names.forEach(function (name) {
+      const row = document.createElement('div');
+      row.className = 'home-saved-row';
+      const b = document.createElement('button');
+      b.className = 'home-saved-item';
+      b.textContent = name;
+      b.addEventListener('click', async function () {
+        try {
+          const bytes = b64ToU8(map[name]);
+          const res = await Ase.parse(bytes.buffer);
+          if (res.doc && res.doc.width && res.doc.height) {
+            res.doc.name = name;
+            setDoc(res.doc, null);
+            toast('Opened ' + name + ' from this browser', 'ok');
+          } else toast('Saved item has no sprite', 'error');
+        } catch (err) { toast('Could not open saved sprite: ' + (err && err.message ? err.message : err), 'error'); }
+      });
+      const del = document.createElement('button');
+      del.className = 'home-local-del';
+      del.title = 'Delete from browser';
+      del.textContent = '✕';
+      del.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const m = readLocalSprites();
+        delete m[name];
+        try { writeLocalSprites(m); } catch (e) {}
+        refreshHomeLocal();
+      });
+      row.appendChild(b);
+      row.appendChild(del);
+      listEl.appendChild(row);
+    });
+  }
+
   function renderHome() {
     if (activeTab >= 0 && doc) return;
     syncHomeUI();
+    refreshHomeLocal();
     if (Auth.isLoggedIn()) refreshHomeSaved();
   }
 

@@ -533,6 +533,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px d
 .home-saved-list { display: flex; flex-direction: column; gap: 2px; }
 .home-saved-item { text-align: left; background: transparent; border: 0; color: var(--blue); padding: 3px 4px; }
 .home-saved-item:hover { background: var(--text); color: var(--bg2); }
+.home-saved-row { display: flex; align-items: center; gap: 4px; }
+.home-saved-row .home-saved-item { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-local-del {
+  background: transparent; border: 0; color: #8a8a8a; padding: 2px 5px; cursor: pointer; font-size: 10px; line-height: 1; flex: none;
+}
+.home-local-del:hover { color: #ffffff; }
 .home-news { display: flex; flex-direction: column; gap: 10px; }
 .home-news-item { line-height: 1.5; }
 .home-news-item b { color: var(--text-hi); }

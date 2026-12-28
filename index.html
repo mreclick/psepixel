@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pseprite</title>
 <link rel="icon" type="image/png" href="assets/icon32.png">
-<link rel="stylesheet" href="css/style.css?v=13">
+<link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
 <div id="app">
@@ -22,6 +22,7 @@
           <div class="sep"></div>
           <button class="mi" data-action="save-ase"><span>Save Sprite File</span><kbd>Ctrl+S</kbd></button>
           <button class="mi" data-action="save-as"><span>Save As…</span><kbd>Ctrl+Shift+S</kbd></button>
+          <button class="mi" data-action="save-local"><span>Save Locally</span></button>
           <button class="mi" data-action="export-png"><span>Export PNG (Current Frame)</span><kbd>Ctrl+Shift+E</kbd></button>
           <button class="mi" data-action="export-sheet"><span>Export Sprite Sheet (PNG + JSON)</span></button>
           <button class="mi" data-action="export-gif"><span>Export Animated GIF</span></button>
@@ -155,20 +156,26 @@
             <button class="home-action" id="home-new"><span class="home-action-ico">＋</span><span>New File...</span></button>
             <button class="home-action" id="home-open"><span class="home-action-ico">▸</span><span>Open File...</span></button>
           </div>
-          <div class="home-section">
-            <div class="home-title">Saved sprites</div>
-            <div class="home-panel" id="home-saved-panel">
-              <div id="home-guest">
-                <p class="home-note">Sign in with GitHub to save your sprites to your account and open them anywhere.</p>
-                <button id="home-signin" class="btn primary">Sign in with GitHub</button>
-              </div>
-              <div id="home-account" hidden>
-                <div id="home-account-name" class="home-account-name"></div>
-                <div id="home-saved-list"></div>
-              </div>
+        <div class="home-section">
+          <div class="home-title">Saved Sprites on Account</div>
+          <div class="home-panel" id="home-saved-panel">
+            <div id="home-guest">
+              <p class="home-note">Sign in with GitHub to save your sprites to your account and open them anywhere.</p>
+              <button id="home-signin" class="btn primary">Sign in with GitHub</button>
+            </div>
+            <div id="home-account" hidden>
+              <div id="home-account-name" class="home-account-name"></div>
+              <div id="home-saved-list"></div>
             </div>
           </div>
         </div>
+        <div class="home-section">
+          <div class="home-title">Saved Sprites on Browser</div>
+          <div class="home-panel" id="home-local-panel">
+            <div id="home-local-list"></div>
+          </div>
+        </div>
+      </div>
         <div class="home-col home-right">
           <div class="home-section">
             <div class="home-title">News</div>
@@ -274,11 +281,11 @@
 <input type="file" id="file-open" hidden accept=".ase,.aseprite,.png,.gif,.jpg,.jpeg,.webp,.bmp,.gpl,.hex,.txt">
 <input type="file" id="file-palette" hidden accept=".gpl,.hex,.txt,.ase,.aseprite">
 
-<script src="js/config.js?v=13"></script>
-<script src="js/palettes.js?v=13"></script>
-<script src="js/engine.js?v=13"></script>
-<script src="js/ase.js?v=13"></script>
-<script src="js/gif.js?v=13"></script>
-<script src="js/app.js?v=13"></script>
+<script src="js/config.js?v=14"></script>
+<script src="js/palettes.js?v=14"></script>
+<script src="js/engine.js?v=14"></script>
+<script src="js/ase.js?v=14"></script>
+<script src="js/gif.js?v=14"></script>
+<script src="js/app.js?v=14"></script>
 </body>
 </html>
