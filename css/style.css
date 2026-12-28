@@ -433,6 +433,19 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px d
 .keys-table td { padding: 2px 8px 2px 0; vertical-align: top; border-bottom: 1px solid #383a40; }
 .keys-table td:first-child { white-space: nowrap; color: var(--accent); font-family: var(--mono); width: 108px; }
 
+/* ------------------------------ Settings dialog tabs ------------------------------ */
+.settings-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.settings-tabs button {
+  background: var(--bg3); border: 1px solid var(--line); border-bottom: 0; color: var(--text);
+  padding: 4px 12px; cursor: pointer;
+}
+.settings-tabs button.active { background: var(--accent); color: var(--accent-ink); }
+.settings-panel { display: none; min-height: 96px; }
+.settings-panel.active { display: block; }
+.settings-check { display: flex; align-items: center; gap: 6px; margin: 9px 0; color: var(--text); cursor: pointer; }
+.settings-check input { accent-color: var(--accent); }
+.settings-panel .form-grid { margin-bottom: 8px; }
+
 /* ------------------------------ Drop overlay & toasts ------------------------------ */
 #drop-overlay {
   position: fixed; inset: 0; z-index: 400; background: rgba(20, 22, 28, .82);

@@ -665,10 +665,11 @@
     doc.width = newW; doc.height = newH;
   }
 
-  /** Nearest-neighbour rescale of every cel to a new sprite size. */
-  function scaleDoc(doc, newW, newH) {
+  /** Rescale every cel to a new sprite size (mode: 'nearest' default or 'bilinear'). */
+  function scaleDoc(doc, newW, newH, mode) {
     newW = clamp(Math.round(newW), 1, 4096); newH = clamp(Math.round(newH), 1, 4096);
     const oldW = doc.width, oldH = doc.height;
+    const smooth = mode === 'bilinear';
     for (const frame of doc.frames) {
       for (const k in frame.cels) {
         const cel = frame.cels[k];
@@ -676,13 +677,45 @@
         const full = newBuf(oldW, oldH);
         renderCel(full, cel, 255, 0);
         const out = newBuf(newW, newH);
-        for (let y = 0; y < newH; y++) {
-          const sy = Math.min(oldH - 1, Math.floor(y * oldH / newH));
-          for (let x = 0; x < newW; x++) {
-            const sx = Math.min(oldW - 1, Math.floor(x * oldW / newW));
-            const si = (sy * oldW + sx) * 4, di = (y * newW + x) * 4;
-            out.data[di] = full.data[si]; out.data[di + 1] = full.data[si + 1];
-            out.data[di + 2] = full.data[si + 2]; out.data[di + 3] = full.data[si + 3];
+        if (!smooth) {
+          for (let y = 0; y < newH; y++) {
+            const sy = Math.min(oldH - 1, Math.floor(y * oldH / newH));
+            for (let x = 0; x < newW; x++) {
+              const sx = Math.min(oldW - 1, Math.floor(x * oldW / newW));
+              const si = (sy * oldW + sx) * 4, di = (y * newW + x) * 4;
+              out.data[di] = full.data[si]; out.data[di + 1] = full.data[si + 1];
+              out.data[di + 2] = full.data[si + 2]; out.data[di + 3] = full.data[si + 3];
+            }
+          }
+        } else {
+          const src = full.data, dst = out.data;
+          for (let y = 0; y < newH; y++) {
+            const fy = (y + 0.5) * oldH / newH - 0.5;
+            const y0 = Math.floor(fy), ty = fy - y0;
+            for (let x = 0; x < newW; x++) {
+              const fx = (x + 0.5) * oldW / newW - 0.5;
+              const x0 = Math.floor(fx), tx = fx - x0;
+              let ar = 0, ag = 0, ab = 0, aa = 0;
+              for (let j = 0; j < 2; j++) {
+                const sy = Math.max(0, Math.min(oldH - 1, y0 + j));
+                const wy = j === 0 ? 1 - ty : ty;
+                if (wy === 0) continue;
+                for (let i = 0; i < 2; i++) {
+                  const sx = Math.max(0, Math.min(oldW - 1, x0 + i));
+                  const wx = i === 0 ? 1 - tx : tx;
+                  const wgt = wx * wy;
+                  if (wgt === 0) continue;
+                  const si = (sy * oldW + sx) * 4;
+                  const a = src[si + 3] / 255;
+                  ar += src[si] * a * wgt; ag += src[si + 1] * a * wgt; ab += src[si + 2] * a * wgt; aa += a * wgt;
+                }
+              }
+              const di = (y * newW + x) * 4;
+              if (aa > 0) {
+                dst[di] = Math.round(ar / aa); dst[di + 1] = Math.round(ag / aa);
+                dst[di + 2] = Math.round(ab / aa); dst[di + 3] = Math.round(aa * 255);
+              }
+            }
           }
         }
         const c = cropCel({ x: 0, y: 0, w: newW, h: newH, data: out.data, opacity: cel.opacity == null ? 255 : cel.opacity });

@@ -132,7 +132,8 @@
     layerId: 1,
     frame: 0,
     cam: { zoom: 8, ox: 0, oy: 0 },
-    onion: false, grid: false, loop: true, timelineVisible: true,
+    onion: false, grid: false, gridW: 16, gridH: 16, loop: true, timelineVisible: true,
+    confirmCloseTabs: true, showTabClose: true,
     playing: false, playFrame: 0, playAcc: 0, playLast: 0, playRaf: 0,
     dirty: false,
     hover: { x: -1, y: -1, inside: false },
@@ -143,6 +144,29 @@
     needsFit: true,
     viewW: 0, viewH: 0
   };
+
+  const SETTINGS_KEY = 'pseprite.settings.v1';
+  function loadSettings() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+      if (!s) return;
+      if (s.gridW >= 1 && s.gridW <= 512) state.gridW = Math.round(s.gridW);
+      if (s.gridH >= 1 && s.gridH <= 512) state.gridH = Math.round(s.gridH);
+      if (typeof s.grid === 'boolean') state.grid = s.grid;
+      if (typeof s.confirmCloseTabs === 'boolean') state.confirmCloseTabs = s.confirmCloseTabs;
+      if (typeof s.showTabClose === 'boolean') state.showTabClose = s.showTabClose;
+      if (typeof s.pixelPerfect === 'boolean') state.pixelPerfect = s.pixelPerfect;
+    } catch (e) {}
+  }
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        gridW: state.gridW, gridH: state.gridH, grid: state.grid,
+        confirmCloseTabs: state.confirmCloseTabs, showTabClose: state.showTabClose,
+        pixelPerfect: state.pixelPerfect
+      }));
+    } catch (e) {}
+  }
 
   let cacheVersion = 1;
   const compCache = new Map();
@@ -239,6 +263,11 @@
   const modalStack = [];
 
   function openModal(opts) {
+    if (state.stroke) {
+      const pid = state.stroke.pointerId;
+      try { if (view && pid != null && view.hasPointerCapture && view.hasPointerCapture(pid)) view.releasePointerCapture(pid); } catch (e) {}
+      try { cancelStroke(); } catch (e) {}
+    }
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     const modal = document.createElement('div');
@@ -707,13 +736,14 @@
 
     // grid
     if (state.grid) {
+      const gw = Math.max(1, Math.round(state.gridW || 16)), gh = Math.max(1, Math.round(state.gridH || 16));
       ctx.save();
       ctx.beginPath(); ctx.rect(ox, oy, sw, sh); ctx.clip();
       ctx.strokeStyle = 'rgba(255,255,255,0.22)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      for (let gx = 16; gx < W; gx += 16) { const px = Math.round(ox + gx * z) + 0.5; ctx.moveTo(px, oy); ctx.lineTo(px, oy + sh); }
-      for (let gy = 16; gy < H; gy += 16) { const py = Math.round(oy + gy * z) + 0.5; ctx.moveTo(ox, py); ctx.lineTo(ox + sw, py); }
+      for (let gx = gw; gx < W; gx += gw) { const px = Math.round(ox + gx * z) + 0.5; ctx.moveTo(px, oy); ctx.lineTo(px, oy + sh); }
+      for (let gy = gh; gy < H; gy += gh) { const py = Math.round(oy + gy * z) + 0.5; ctx.moveTo(ox, py); ctx.lineTo(ox + sw, py); }
       ctx.stroke();
       ctx.restore();
     }
@@ -1707,6 +1737,9 @@
     view.addEventListener('wheel', onWheel, { passive: false });
     view.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
     view.addEventListener('auxclick', function (ev) { ev.preventDefault(); });
+    // Fallback if pointerup happens outside the canvas without pointer capture:
+    window.addEventListener('pointerup', function (ev) { if (state.stroke && ev.target !== view) onPointerUp(ev); });
+    window.addEventListener('pointercancel', function (ev) { if (state.stroke) onPointerUp(ev); });
   }
 
   /* ================================================================== *
@@ -2697,9 +2730,10 @@
 
   function toggleGrid() {
     state.grid = !state.grid;
+    saveSettings();
     refreshMenus();
     requestRender();
-    toast('Grid ' + (state.grid ? 'on (16×16)' : 'off'));
+    toast('Grid ' + (state.grid ? 'on (' + state.gridW + '×' + state.gridH + ')' : 'off'));
   }
 
   function toggleTimeline() {
@@ -2772,7 +2806,7 @@
     setMenuLabel('frame-right', null, false, state.frame >= nF - 1);
     setMenuLabel('play', state.playing ? 'Stop Animation' : 'Play Animation', state.playing, false);
     setMenuLabel('toggle-onion', null, state.onion, false);
-    setMenuLabel('toggle-grid', null, state.grid, false);
+    setMenuLabel('toggle-grid', 'Grid (' + state.gridW + '×' + state.gridH + ')', state.grid, false);
     setMenuLabel('toggle-timeline', null, state.timelineVisible, false);
   }
 
@@ -2814,11 +2848,14 @@
   }
 
   function runAction(action) {
-    if (!doc && action !== 'new' && action !== 'open' && action !== 'shortcuts' && action !== 'about' && action !== 'login' && action !== 'save-account') return;
+    if (!doc && action !== 'new' && action !== 'open' && action !== 'shortcuts' && action !== 'about' && action !== 'login' && action !== 'save-account' && action !== 'settings' && action !== 'grid-settings') return;
     switch (action) {
       case 'new': newSpriteDialog(); break;
       case 'open': $('file-open').click(); break;
       case 'save-ase': exportAse(); break;
+      case 'save-as': saveAsDialog(); break;
+      case 'settings': settingsDialog('general'); break;
+      case 'grid-settings': settingsDialog('grid'); break;
       case 'export-png': exportPng(); break;
       case 'export-sheet': exportSheetDialog(); break;
       case 'export-gif': exportGif(); break;
@@ -3007,6 +3044,139 @@
     return entry;
   }
 
+  function settingsDialog(initialTab) {
+    const tab = initialTab || 'general';
+    const form = document.createElement('div');
+    form.innerHTML =
+      '<div class="settings-tabs">' +
+        '<button type="button" data-tab="general">General</button>' +
+        '<button type="button" data-tab="grid">Grid</button>' +
+        '<button type="button" data-tab="tabs">Tabs</button>' +
+      '</div>' +
+      '<div class="settings-panel" data-panel="general">' +
+        '<label class="settings-check"><input type="checkbox" id="set-pp"' + (state.pixelPerfect ? ' checked' : '') + '> Pixel-perfect pencil strokes</label>' +
+        '<div class="form-note">General editor preferences.</div>' +
+      '</div>' +
+      '<div class="settings-panel" data-panel="grid">' +
+        '<div class="form-grid">' +
+          '<label>Grid width (px)</label><input type="number" id="set-gw" min="1" max="512" step="1" value="' + state.gridW + '">' +
+          '<label>Grid height (px)</label><input type="number" id="set-gh" min="1" max="512" step="1" value="' + state.gridH + '">' +
+        '</div>' +
+        '<label class="settings-check"><input type="checkbox" id="set-grid-show"' + (state.grid ? ' checked' : '') + '> Show grid</label>' +
+        '<div class="form-note">Grid cell size used by View → Grid (Ctrl+\').</div>' +
+      '</div>' +
+      '<div class="settings-panel" data-panel="tabs">' +
+        '<label class="settings-check"><input type="checkbox" id="set-confirm-close"' + (state.confirmCloseTabs !== false ? ' checked' : '') + '> Confirm closing tabs with unsaved changes</label>' +
+        '<label class="settings-check"><input type="checkbox" id="set-show-close"' + (state.showTabClose !== false ? ' checked' : '') + '> Show close button on tabs</label>' +
+        '<div class="form-note">Tab bar preferences.</div>' +
+      '</div>';
+    function activate(name) {
+      form.querySelectorAll('.settings-tabs button').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === name); });
+      form.querySelectorAll('.settings-panel').forEach(function (p) { p.classList.toggle('active', p.dataset.panel === name); });
+    }
+    const entry = openModal({
+      title: 'Settings', body: form, width: 430,
+      buttons: [
+        { label: 'Cancel' },
+        { label: 'OK', primary: true, onClick: function () {
+          const gw = Math.round(+form.querySelector('#set-gw').value || 0);
+          const gh = Math.round(+form.querySelector('#set-gh').value || 0);
+          if (!(gw >= 1 && gw <= 512 && gh >= 1 && gh <= 512)) { toast('Grid size must be between 1 and 512 px', 'error'); return false; }
+          state.gridW = gw; state.gridH = gh;
+          state.grid = form.querySelector('#set-grid-show').checked;
+          state.confirmCloseTabs = form.querySelector('#set-confirm-close').checked;
+          state.showTabClose = form.querySelector('#set-show-close').checked;
+          state.pixelPerfect = form.querySelector('#set-pp').checked;
+          saveSettings();
+          renderTabs();
+          refreshMenus();
+          requestRender();
+          if (doc) { renderContextBar(); updateStatus(); }
+          toast('Settings saved', 'ok');
+        }}
+      ],
+      onOpen: function () {
+        form.querySelectorAll('.settings-tabs button').forEach(function (b) {
+          b.addEventListener('click', function () { activate(b.dataset.tab); });
+        });
+        activate(tab);
+      }
+    });
+    return entry;
+  }
+
+  function gifBytesForDoc() {
+    const frames = [];
+    for (let i = 0; i < doc.frames.length; i++) {
+      frames.push({ data: getComposite(i).data, delay: doc.frames[i].duration || 100 });
+    }
+    return GifEncoder.encode(frames, doc.width, doc.height, { loop: 0, maxColors: 255 });
+  }
+
+  async function saveAsDialog() {
+    if (!doc) return;
+    const base = stripExt(doc.name) || 'Sprite';
+    if (window.showSaveFilePicker) {
+      let handle = null;
+      try {
+        handle = await window.showSaveFilePicker({
+          suggestedName: base + '.png',
+          types: [
+            { description: 'PNG image', accept: { 'image/png': ['.png'] } },
+            { description: 'Animated GIF', accept: { 'image/gif': ['.gif'] } },
+            { description: 'Sprite file', accept: { 'application/octet-stream': ['.aseprite'] } }
+          ]
+        });
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        console.warn('Save As picker failed, falling back', err);
+      }
+      if (handle) {
+        try {
+          const name = handle.name || (base + '.png');
+          const ext = name.indexOf('.') >= 0 ? name.split('.').pop().toLowerCase() : 'png';
+          let data;
+          if (ext === 'gif') data = gifBytesForDoc();
+          else if (ext === 'aseprite' || ext === 'ase') {
+            data = await Ase.serialize(doc);
+            state.dirty = false; updateTitle(); refreshMenus();
+          } else {
+            const c = bufToCanvas(getComposite(state.frame));
+            data = await canvasToBlob(c);
+          }
+          const writable = await handle.createWritable();
+          await writable.write(data);
+          await writable.close();
+          toast('Saved ' + name, 'ok');
+        } catch (err) {
+          console.error(err);
+          toast('Could not save file: ' + (err && err.message ? err.message : err), 'error');
+        }
+        return;
+      }
+    }
+    const form = document.createElement('div');
+    form.innerHTML =
+      '<div class="form-grid"><label>Format</label><select id="sa-fmt">' +
+      '<option value="png">PNG image</option><option value="gif">Animated GIF</option><option value="aseprite">Sprite file</option>' +
+      '</select></div>' +
+      '<div class="form-note">This browser cannot open the system Save dialog, so the file will be downloaded to your Downloads folder.</div>';
+    openModal({
+      title: 'Save As', body: form, width: 380,
+      buttons: [
+        { label: 'Cancel' },
+        { label: 'Save', primary: true, onClick: function () {
+          const fmt = form.querySelector('#sa-fmt').value;
+          if (fmt === 'gif') {
+            try { download(base + '.gif', gifBytesForDoc(), 'image/gif'); toast('Saved ' + base + '.gif', 'ok'); }
+            catch (err) { toast('GIF save failed: ' + (err && err.message ? err.message : err), 'error'); }
+          } else if (fmt === 'aseprite') exportAse();
+          else exportPng();
+        }}
+      ]
+    });
+  }
+
   function spriteSizeDialog() {
     if (!doc) return;
     const oldW = doc.width, oldH = doc.height;
@@ -3015,21 +3185,25 @@
       '<div class="form-grid">' +
       '<label>Width (px)</label><input type="number" id="ss-w" min="1" max="4096" step="1" value="' + oldW + '">' +
       '<label>Height (px)</label><input type="number" id="ss-h" min="1" max="4096" step="1" value="' + oldH + '">' +
+      '<label>Width (%)</label><input type="number" id="ss-wp" min="0.1" max="6400" step="1" value="100">' +
+      '<label>Height (%)</label><input type="number" id="ss-hp" min="0.1" max="6400" step="1" value="100">' +
+      '<label>Resize mode</label><select id="ss-mode"><option value="nearest">Nearest neighbor (crisp pixels)</option><option value="bilinear">Bilinear (smooth)</option></select>' +
       '<label></label><label class="chk-inline"><input type="checkbox" id="ss-lock" checked> Lock aspect ratio</label>' +
       '</div>' +
-      '<div class="form-note">Scales the whole sprite (all layers and frames) using nearest-neighbor resampling to keep hard pixel edges. Current size: ' + oldW + '×' + oldH + ' px.</div>';
+      '<div class="form-note">Scales the whole sprite (all layers and frames). Current size: ' + oldW + '×' + oldH + ' px.</div>';
     const entry = openModal({
-      title: 'Sprite Size', body: form, width: 360,
+      title: 'Sprite Size', body: form, width: 400,
       buttons: [
         { label: 'Cancel' },
         {
           label: 'OK', primary: true, onClick: function () {
             const w = Math.round(+form.querySelector('#ss-w').value);
             const h = Math.round(+form.querySelector('#ss-h').value);
+            const mode = form.querySelector('#ss-mode').value;
             if (!(w >= 1 && w <= 4096 && h >= 1 && h <= 4096)) { toast('Width and height must be between 1 and 4096 px', 'error'); return false; }
             if (w === oldW && h === oldH) return;
             state.history.snapshot(doc, 'Sprite Size');
-            E.scaleDoc(doc, w, h);
+            E.scaleDoc(doc, w, h, mode);
             state.selection = null;
             invalidate(); markDirty(); refreshAll();
             fitView();
@@ -3039,19 +3213,41 @@
       ],
       onOpen: function (e) {
         bindEnterToPrimary(e, form);
-        const wIn = form.querySelector('#ss-w'), hIn = form.querySelector('#ss-h'), lock = form.querySelector('#ss-lock');
-        function fromW() {
-          if (!lock.checked) return;
-          const w = clamp(Math.round(+wIn.value || 1), 1, 4096);
-          hIn.value = clamp(Math.max(1, Math.round(w * oldH / oldW)), 1, 4096);
+        const wIn = form.querySelector('#ss-w'), hIn = form.querySelector('#ss-h');
+        const wpIn = form.querySelector('#ss-wp'), hpIn = form.querySelector('#ss-hp');
+        const lock = form.querySelector('#ss-lock');
+        let syncing = false;
+        function percent(v, old) { return Math.round((v / old) * 10000) / 100; }
+        function fromPx(changed) {
+          if (syncing) return;
+          syncing = true;
+          let w = clamp(Math.round(+wIn.value || 1), 1, 4096);
+          let h = clamp(Math.round(+hIn.value || 1), 1, 4096);
+          if (lock.checked) {
+            if (changed === 'h') w = clamp(Math.max(1, Math.round(h * oldW / oldH)), 1, 4096);
+            else h = clamp(Math.max(1, Math.round(w * oldH / oldW)), 1, 4096);
+          }
+          wIn.value = w; hIn.value = h;
+          wpIn.value = percent(w, oldW); hpIn.value = percent(h, oldH);
+          syncing = false;
         }
-        function fromH() {
-          if (!lock.checked) return;
-          const h = clamp(Math.round(+hIn.value || 1), 1, 4096);
-          wIn.value = clamp(Math.max(1, Math.round(h * oldW / oldH)), 1, 4096);
+        function fromPct(changed) {
+          if (syncing) return;
+          syncing = true;
+          let pw = clamp(+wpIn.value || 100, 0.1, 6400);
+          let ph = clamp(+hpIn.value || 100, 0.1, 6400);
+          if (lock.checked) {
+            if (changed === 'h') pw = ph; else ph = pw;
+            wpIn.value = pw; hpIn.value = ph;
+          }
+          wIn.value = clamp(Math.max(1, Math.round(oldW * pw / 100)), 1, 4096);
+          hIn.value = clamp(Math.max(1, Math.round(oldH * ph / 100)), 1, 4096);
+          syncing = false;
         }
-        wIn.addEventListener('input', fromW);
-        hIn.addEventListener('input', fromH);
+        wIn.addEventListener('input', function () { fromPx('w'); });
+        hIn.addEventListener('input', function () { fromPx('h'); });
+        wpIn.addEventListener('input', function () { fromPct('w'); });
+        hpIn.addEventListener('input', function () { fromPct('h'); });
         wIn.focus(); wIn.select();
       }
     });
@@ -3319,19 +3515,22 @@
       const el = document.createElement('div');
       el.className = 'tab doc-tab' + (i === activeTab ? ' active' : '');
       el.title = t.doc.name || 'Sprite';
-        el.innerHTML = '<img src="assets/icon16.png" width="10" height="10" alt="" class="tab-icon">' +
+      const showClose = state.showTabClose !== false;
+      el.innerHTML = '<img src="assets/icon16.png" width="10" height="10" alt="" class="tab-icon">' +
         '<span class="tab-name"></span>' +
         '<span class="tab-mod' + (t.dirty ? ' visible' : '') + '" title="Unsaved changes">•</span>' +
-        '<button class="tab-close" title="Close tab">✕</button>';
+        (showClose ? '<button class="tab-close" title="Close tab">✕</button>' : '');
       el.querySelector('.tab-name').textContent = t.doc.name || 'Sprite';
       el.addEventListener('click', function (ev) {
         if (ev.target && ev.target.closest && ev.target.closest('.tab-close')) return;
         activateTab(i);
       });
-      el.querySelector('.tab-close').addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        closeTab(i);
-      });
+      if (showClose) {
+        el.querySelector('.tab-close').addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          closeTab(i);
+        });
+      }
       host.appendChild(el);
     });
     const fill = document.createElement('div');
@@ -3398,7 +3597,7 @@
     if (!t) return;
     if (state.stroke && idx === activeTab) { toast('Finish the current stroke before closing the tab'); return; }
     const dirty = idx === activeTab ? state.dirty : t.dirty;
-    if (dirty) {
+    if (dirty && state.confirmCloseTabs !== false) {
       openModal({
         title: 'Close Sprite',
         width: 430,
@@ -3819,7 +4018,8 @@
         case 'i': if (shift) { ev.preventDefault(); invertSelection(); } return;
         case 'n': ev.preventDefault(); if (shift) layerNew(); else newSpriteDialog(); return;
         case 'o': ev.preventDefault(); if ($('file-open')) $('file-open').click(); return;
-        case 's': ev.preventDefault(); exportAse(); return;
+        case 's': ev.preventDefault(); if (shift) saveAsDialog(); else exportAse(); return;
+        case ',': ev.preventDefault(); settingsDialog('general'); return;
         case 'e': if (shift) { ev.preventDefault(); exportPng(); } return;
         case '0': ev.preventDefault(); fitView(); return;
         case '1': ev.preventDefault(); zoom100(); return;
@@ -3943,6 +4143,7 @@
   }
 
   async function init() {
+    loadSettings();
     bindViewport();
     initColorUI();
     initToolbar();

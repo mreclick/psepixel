@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pseprite</title>
 <link rel="icon" type="image/png" href="assets/icon32.png">
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body>
 <div id="app">
@@ -21,6 +21,7 @@
           <button class="mi" data-action="open"><span>Open File…</span><kbd>Ctrl+O</kbd></button>
           <div class="sep"></div>
           <button class="mi" data-action="save-ase"><span>Save Sprite File</span><kbd>Ctrl+S</kbd></button>
+          <button class="mi" data-action="save-as"><span>Save As…</span><kbd>Ctrl+Shift+S</kbd></button>
           <button class="mi" data-action="export-png"><span>Export PNG (Current Frame)</span><kbd>Ctrl+Shift+E</kbd></button>
           <button class="mi" data-action="export-sheet"><span>Export Sprite Sheet (PNG + JSON)</span></button>
           <button class="mi" data-action="export-gif"><span>Export Animated GIF</span></button>
@@ -45,6 +46,8 @@
           <button class="mi" data-action="select-all"><span>Select All</span><kbd>Ctrl+A</kbd></button>
           <button class="mi" data-action="deselect"><span>Deselect</span><kbd>Ctrl+D</kbd></button>
           <button class="mi" data-action="invert-selection"><span>Invert Selection</span><kbd>Ctrl+Shift+I</kbd></button>
+          <div class="sep"></div>
+          <button class="mi" data-action="settings"><span>Settings…</span><kbd>Ctrl+,</kbd></button>
         </div>
       </div>
       <div class="menu" data-menu="sprite">
@@ -111,6 +114,7 @@
           <button class="mi" data-action="zoom-fit"><span>Fit to Window</span><kbd>Ctrl+0</kbd></button>
           <div class="sep"></div>
           <button class="mi" data-action="toggle-grid"><span>Grid (16×16)</span><kbd>Ctrl+'</kbd></button>
+          <button class="mi" data-action="grid-settings"><span>Grid Settings…</span></button>
           <button class="mi" data-action="toggle-onion"><span>Onion Skin</span></button>
           <button class="mi" data-action="toggle-timeline"><span>Show / Hide Timeline</span><kbd>Tab</kbd></button>
         </div>
@@ -258,11 +262,11 @@
 <input type="file" id="file-open" hidden accept=".ase,.aseprite,.png,.gif,.jpg,.jpeg,.webp,.bmp,.gpl,.hex,.txt">
 <input type="file" id="file-palette" hidden accept=".gpl,.hex,.txt,.ase,.aseprite">
 
-<script src="js/config.js?v=11"></script>
-<script src="js/palettes.js?v=11"></script>
-<script src="js/engine.js?v=11"></script>
-<script src="js/ase.js?v=11"></script>
-<script src="js/gif.js?v=11"></script>
-<script src="js/app.js?v=11"></script>
+<script src="js/config.js?v=12"></script>
+<script src="js/palettes.js?v=12"></script>
+<script src="js/engine.js?v=12"></script>
+<script src="js/ase.js?v=12"></script>
+<script src="js/gif.js?v=12"></script>
+<script src="js/app.js?v=12"></script>
 </body>
 </html>
