@@ -21,11 +21,12 @@
     cursor_move: [80, 80, 16, 16], cursor_eyedropper: [80, 224, 16, 16], cursor_magnifier: [80, 240, 16, 16],
     // tools (16x16)
     tool_rectangular_marquee: [144, 0, 16, 16], tool_elliptical_marquee: [160, 0, 16, 16], tool_lasso: [176, 0, 16, 16],
-    tool_magic_wand: [208, 0, 16, 16], tool_pencil: [144, 16, 16, 16], tool_spray: [160, 16, 16, 16],
+    tool_contour: [192, 0, 16, 16], tool_magic_wand: [208, 0, 16, 16], tool_pencil: [144, 16, 16, 16], tool_spray: [160, 16, 16, 16],
     tool_eraser: [144, 32, 16, 16], tool_eyedropper: [160, 32, 16, 16], tool_hand: [176, 32, 16, 16],
     tool_move: [192, 32, 16, 16], tool_zoom: [208, 32, 16, 16], tool_paint_bucket: [144, 48, 16, 16],
     tool_gradient: [160, 48, 16, 16], tool_line: [144, 64, 16, 16], tool_rectangle: [144, 80, 16, 16],
-    tool_ellipse: [176, 80, 16, 16], tool_blur: [160, 112, 16, 16], tool_jumble: [176, 112, 16, 16],
+    tool_ellipse: [176, 80, 16, 16], tool_rectangle_filled: [160, 80, 16, 16], tool_ellipse_filled: [192, 80, 16, 16],
+    tool_blur: [160, 112, 16, 16], tool_jumble: [176, 112, 16, 16],
     tool_text: [144, 112, 16, 16],
     // timeline
     ani_first: [144, 192, 5, 5], ani_previous: [152, 192, 5, 5], ani_play: [160, 192, 5, 5], ani_stop: [168, 192, 5, 5],
@@ -62,6 +63,7 @@
     rectangular_marquee: { name: 'Rectangular Marquee', key: 'm', icon: 'tool_rectangular_marquee', hint: 'Drag to select a rectangular area. Shift adds, Ctrl subtracts.' },
     elliptical_marquee: { name: 'Elliptical Marquee', key: '', icon: 'tool_elliptical_marquee', hint: 'Drag to select an elliptical area. Shift adds, Ctrl subtracts.' },
     lasso: { name: 'Lasso', key: 'q', icon: 'tool_lasso', hint: 'Draw a freehand selection outline. Shift adds, Ctrl subtracts.' },
+    contour: { name: 'Contour', key: '', icon: 'tool_contour', hint: 'Freehand mode: drag to select a contour. Triangle mode: click 3 points to select a triangle.' },
     magic_wand: { name: 'Magic Wand', key: 'w', icon: 'tool_magic_wand', hint: 'Click to select a connected area of similar color. Shift adds, Ctrl subtracts.' },
     move: { name: 'Move', key: 'v', icon: 'tool_move', hint: 'Drag to move the selected pixels or the whole active layer.' },
     eyedropper: { name: 'Eyedropper', key: 'i', icon: 'tool_eyedropper', hint: 'Pick a color from the sprite: left click = foreground, right click = background.' },
@@ -74,21 +76,23 @@
     gradient: { name: 'Gradient', key: 'd', icon: 'tool_gradient', hint: 'Drag to paint a gradient from foreground to background color.' },
     line: { name: 'Line', key: 'l', icon: 'tool_line', hint: 'Drag to draw a line. Hold Shift to snap to 45° angles.' },
     rectangle: { name: 'Rectangle', key: 'u', icon: 'tool_rectangle', hint: 'Drag to draw a rectangle. Hold Shift for a square.' },
+    rectangle_filled: { name: 'Filled Rectangle', key: '', icon: 'tool_rectangle_filled', hint: 'Drag to draw a filled rectangle. Hold Shift for a square.' },
     ellipse: { name: 'Ellipse', key: 'o', icon: 'tool_ellipse', hint: 'Drag to draw an ellipse. Hold Shift for a circle.' },
+    ellipse_filled: { name: 'Filled Ellipse', key: '', icon: 'tool_ellipse_filled', hint: 'Drag to draw a filled ellipse. Hold Shift for a circle.' },
     blur: { name: 'Blur', key: '', icon: 'tool_blur', hint: 'Drag to blur pixels on the active layer.' },
     jumble: { name: 'Jumble', key: '', icon: 'tool_jumble', hint: 'Drag to randomly shuffle pixels inside the brush.' }
   };
 
   // Compact toolbar: one button per tool group; extra tools open in a flyout to the left.
   const TOOL_GROUPS = [
-    { name: 'marquee', tools: ['rectangular_marquee', 'elliptical_marquee'] },
-    { name: 'select', tools: ['lasso', 'magic_wand'] },
+    { name: 'selection', tools: ['rectangular_marquee', 'elliptical_marquee', 'lasso', 'contour', 'magic_wand'] },
     { name: 'move', tools: ['move', 'hand'] },
     { name: 'pick', tools: ['eyedropper', 'zoom'] },
     { name: 'pencil', tools: ['pencil', 'spray'] },
     { name: 'eraser', tools: ['eraser'] },
     { name: 'fill', tools: ['paint_bucket', 'gradient'] },
-    { name: 'shapes', tools: ['line', 'rectangle', 'ellipse'] },
+    { name: 'line', tools: ['line'] },
+    { name: 'shapes', tools: ['rectangle', 'rectangle_filled', 'ellipse', 'ellipse_filled'] },
     { name: 'effects', tools: ['blur', 'jumble'] }
   ];
   const groupCurrent = {};
@@ -122,8 +126,9 @@
     activeSlot: 'fg',
     brush: { size: 1, shape: 'circle' },
     pixelPerfect: true,
-    opts: { bucketTolerance: 32, bucketContiguous: true, shapeFill: false, gradientType: 'linear', wandTolerance: 32, wandContiguous: true, sprayIntensity: 10 },
+    opts: { bucketTolerance: 32, bucketContiguous: true, shapeFill: false, gradientType: 'linear', wandTolerance: 32, wandContiguous: true, sprayIntensity: 10, contourMode: 'freehand' },
     selection: null,
+    contour: null,
     layerId: 1,
     frame: 0,
     cam: { zoom: 8, ox: 0, oy: 0 },
@@ -728,6 +733,36 @@
       ctx.restore();
     }
 
+    // contour triangle preview (pending click points)
+    if (state.contour && state.contour.pts && state.contour.pts.length) {
+      const pts = state.contour.pts;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(ox, oy, sw, sh); ctx.clip();
+      const scr = pts.map(function (p) { return [Math.round(ox + (p[0] + 0.5) * z), Math.round(oy + (p[1] + 0.5) * z)]; });
+      if (state.hover.inside && pts.length < 3) scr.push([Math.round(ox + (state.hover.x + 0.5) * z), Math.round(oy + (state.hover.y + 0.5) * z)]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      for (let i = 0; i < scr.length - 1; i++) { ctx.moveTo(scr[i][0], scr[i][1]); ctx.lineTo(scr[i + 1][0], scr[i + 1][1]); }
+      if (scr.length > 2) { ctx.moveTo(scr[scr.length - 1][0], scr[scr.length - 1][1]); ctx.lineTo(scr[0][0], scr[0][1]); }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineDashOffset = -state.ants;
+      ctx.beginPath();
+      for (let i = 0; i < scr.length - 1; i++) { ctx.moveTo(scr[i][0], scr[i][1]); ctx.lineTo(scr[i + 1][0], scr[i + 1][1]); }
+      if (scr.length > 2) { ctx.moveTo(scr[scr.length - 1][0], scr[scr.length - 1][1]); ctx.lineTo(scr[0][0], scr[0][1]); }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      pts.forEach(function (p) {
+        const sx = Math.round(ox + (p[0] + 0.5) * z), sy = Math.round(oy + (p[1] + 0.5) * z);
+        ctx.fillStyle = '#e1b85f'; ctx.fillRect(sx - 3, sy - 3, 6, 6);
+        ctx.strokeStyle = '#000000'; ctx.strokeRect(sx - 3.5, sy - 3.5, 7, 7);
+      });
+      ctx.restore();
+    }
+
     // sprite border
     ctx.strokeStyle = '#000000';
     ctx.lineWidth = 1;
@@ -1066,8 +1101,8 @@
   function beginShape(tool, sp, color) {
     const layer = requireLayer();
     if (!layer) return null;
-    const label = tool === 'line' ? 'Line' : tool === 'rectangle' ? 'Rectangle' : 'Ellipse';
-    state.history.snapshot(doc, label);
+    const labels = { line: 'Line', rectangle: 'Rectangle', rectangle_filled: 'Filled Rectangle', ellipse: 'Ellipse', ellipse_filled: 'Filled Ellipse' };
+    state.history.snapshot(doc, labels[tool] || 'Shape');
     const cel = E.ensureFullCel(doc, layer.id, state.frame);
     const s = {
       type: 'shape', tool: tool, color: color, cel: cel, layerId: layer.id, frame: state.frame,
@@ -1084,18 +1119,21 @@
     pv.data.fill(0);
     let ex = s.curX, ey = s.curY;
     const dx = ex - s.startX, dy = ey - s.startY;
+    const isRect = s.tool === 'rectangle' || s.tool === 'rectangle_filled';
+    const isEllipse = s.tool === 'ellipse' || s.tool === 'ellipse_filled';
     if (s.tool === 'line' && s.shift) {
       const adx = Math.abs(dx), ady = Math.abs(dy);
       if (adx > ady * 2) ey = s.startY;
       else if (ady > adx * 2) ex = s.startX;
       else { const m = Math.round((adx + ady) / 2); ex = s.startX + (dx < 0 ? -m : m); ey = s.startY + (dy < 0 ? -m : m); }
-    } else if ((s.tool === 'rectangle' || s.tool === 'ellipse') && s.shift) {
+    } else if ((isRect || isEllipse) && s.shift) {
       const m = Math.max(Math.abs(dx), Math.abs(dy));
       ex = s.startX + (dx < 0 ? -m : m); ey = s.startY + (dy < 0 ? -m : m);
     }
-    const size = state.brush.size, shape = state.brush.shape, fill = state.opts.shapeFill;
+    const size = state.brush.size, shape = state.brush.shape;
+    const fill = (s.tool === 'rectangle_filled' || s.tool === 'ellipse_filled') ? true : state.opts.shapeFill;
     if (s.tool === 'line') E.drawLine(pv, s.startX, s.startY, ex, ey, s.color, size, shape, false);
-    else if (s.tool === 'rectangle') E.drawRect(pv, s.startX, s.startY, ex, ey, s.color, size, shape, false, fill);
+    else if (isRect) E.drawRect(pv, s.startX, s.startY, ex, ey, s.color, size, shape, false, fill);
     else E.drawEllipse(pv, s.startX, s.startY, ex, ey, s.color, size, shape, false, fill);
   }
 
@@ -1213,6 +1251,29 @@
       state.selection = combineSelection(s.base, poly, s.mode);
       requestRender();
     }
+  }
+
+  function beginContourFree(sp, ev) {
+    const x = clamp(sp.x, 0, doc.width - 1), y = clamp(sp.y, 0, doc.height - 1);
+    return { type: 'contour-free', pts: [[x, y]], mode: selMode(ev), base: state.selection, moved: false };
+  }
+
+  function contourClick(sp, ev) {
+    if (ev.button === 2) { state.contour = null; requestRender(); return; }
+    const x = clamp(sp.x, 0, doc.width - 1), y = clamp(sp.y, 0, doc.height - 1);
+    if (!state.contour) state.contour = { pts: [], mode: selMode(ev), base: state.selection };
+    const c = state.contour;
+    const last = c.pts[c.pts.length - 1];
+    if (last && last[0] === x && last[1] === y) return;
+    c.pts.push([x, y]);
+    if (c.pts.length >= 3) {
+      const poly = E.selectPolygon(doc.width, doc.height, c.pts.slice(0, 3));
+      state.selection = combineSelection(c.base, poly, c.mode);
+      state.contour = null;
+      refreshMenus();
+      updateStatus();
+    }
+    requestRender();
   }
 
   function doMagicWand(sp, ev) {
@@ -1461,12 +1522,15 @@
         doBucket(sp, color); break;
       case 'gradient':
         s = beginGradient(sp, color); updateGradient(s, sp.x, sp.y, ev.shiftKey); invalidate(); break;
-      case 'line': case 'rectangle': case 'ellipse':
+      case 'line': case 'rectangle': case 'rectangle_filled': case 'ellipse': case 'ellipse_filled':
         s = beginShape(state.tool, sp, color); break;
       case 'rectangular_marquee': case 'elliptical_marquee':
         s = beginMarquee(state.tool, sp, ev); break;
       case 'lasso':
         s = beginLasso(sp, ev); break;
+      case 'contour':
+        if (state.opts.contourMode === 'triangle') { contourClick(sp, ev); return; }
+        s = beginContourFree(sp, ev); break;
       case 'magic_wand':
         doMagicWand(sp, ev); break;
       case 'move':
@@ -1514,11 +1578,12 @@
         break;
       case 'select-rect': case 'select-ellipse':
         updateMarquee(s, sp); break;
-      case 'lasso':
+      case 'lasso': case 'contour-free':
         addLassoPoint(s, sp); break;
       case 'move':
         updateMove(s, sp, ev.shiftKey); break;
     }
+    if (state.contour) requestRender();
     updateStatus();
   }
 
@@ -1543,7 +1608,7 @@
         invalidate(); markDirty(); afterEdit();
         break;
       }
-      case 'select-rect': case 'select-ellipse': case 'lasso': {
+      case 'select-rect': case 'select-ellipse': case 'lasso': case 'contour-free': {
         if (!s.moved && s.mode === 'replace') state.selection = null;
         requestRender(); updateStatus();
         break;
@@ -1921,6 +1986,7 @@
   function setTool(id) {
     if (!TOOLS[id] || state.stroke) return;
     state.tool = id;
+    if (state.contour) state.contour = null;
     syncToolButtons();
     renderContextBar();
     updateStatus();
@@ -1933,7 +1999,7 @@
     if (!bar || !doc) return;
     const t = TOOLS[state.tool] || TOOLS.pencil;
     const tool = state.tool;
-    const brushTools = ['pencil', 'eraser', 'spray', 'line', 'rectangle', 'ellipse'];
+    const brushTools = ['pencil', 'eraser', 'spray', 'line', 'rectangle', 'rectangle_filled', 'ellipse', 'ellipse_filled'];
     const sizeOnly = ['blur', 'jumble'];
     const o = state.opts;
     let html = '<span class="cb-tool"><span class="ico"></span>' + esc(t.name) + '</span>';
@@ -1956,6 +2022,10 @@
     }
     if (tool === 'rectangle' || tool === 'ellipse') {
       html += '<label class="chk-label"><input type="checkbox" id="opt-fill"' + (o.shapeFill ? ' checked' : '') + '> Fill</label>';
+    }
+    if (tool === 'contour') {
+      const cm = o.contourMode || 'freehand';
+      html += '<label>Mode <select id="opt-contour"><option value="freehand"' + (cm === 'freehand' ? ' selected' : '') + '>Freehand</option><option value="triangle"' + (cm === 'triangle' ? ' selected' : '') + '>Triangle (3 points)</option></select></label>';
     }
     html += '<span class="opt-sep"></span><span class="opt-hint">' + esc(t.hint) + '</span>';
     html += '<span class="opt-right">Zoom <b id="cb-zoom">' + Math.round(state.cam.zoom * 100) + '%</b> · Frame <b id="cb-frame">' + (displayFrame() + 1) + '/' + doc.frames.length + '</b></span>';
@@ -1986,6 +2056,7 @@
     });
     on('opt-grad', 'change', function () { o.gradientType = this.value; });
     on('opt-fill', 'change', function () { o.shapeFill = this.checked; });
+    on('opt-contour', 'change', function () { o.contourMode = this.value; state.contour = null; updateStatus(); requestRender(); });
   }
 
   function updateStatus() {
@@ -3229,6 +3300,7 @@
     state.layerId = t.layerId;
     state.dirty = t.dirty;
     state.selection = t.selection || null;
+    state.contour = null;
     state.previewBuf = null;
     state.stroke = null;
   }
@@ -3649,6 +3721,7 @@
     }
     if (lower === 'Escape') {
       ev.preventDefault();
+      if (state.contour) { state.contour = null; requestRender(); return; }
       if (state.stroke) cancelStroke();
       else if (state.selection) deselect();
       return;
