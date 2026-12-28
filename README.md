@@ -1,127 +1,29 @@
 # Pseprite
 
-**Pseprite** is a pixel-art editor that runs entirely in your browser — no installation, no build step, no external libraries and no network requests.
-
-Pseprite is an **independently written pixel-art editor**: all of its application code (drawing engine, interface,
-`.aseprite`/`.ase` reader/writer and GIF encoder) is written from scratch in JavaScript, with no external libraries and
-no build step.
+Pseprite is an independently written pixel-art editor that runs entirely in your browser — no installation, no external libraries and no build step.
 
 **Live demo:** https://mreclick.github.io/pseprite/
 
-## Features
+## About
 
-- **Images and sprite files** — opens PNG, GIF, JPG, WebP and BMP images, and can also open and save layered sprite files (`.aseprite` / `.ase` too: RGBA, Grayscale and Indexed cels; layers, frames, tags, palettes and blend modes).
-- **Exports** — PNG (current frame), sprite sheet (PNG + JSON), animated GIF (GIF89a encoder included).
-- **Painting tools** — pencil, eraser, eye dropper, paint bucket, gradient, line, rectangle, ellipse, lasso, magic wand, rectangular/elliptical selection, move, hand, zoom, spray, blur, jumble, text.
-- **Timeline** — layers and frames, onion skin, playback, per-frame durations.
-- **Palettes** — built-in collection of classic hardware and community palettes, palette import, palette from sprite.
-- **Undo / redo** with full history.
-- **Classic desktop layout** — menus, tool bar, timeline, dialogs and keyboard shortcuts, with a pixel UI font and dark skin.
-- **Tabs & autosave** — open sprites in multiple tabs (Home tab + sprite tabs). Tabs and sprites are autosaved in `localStorage` and restored after a page reload.
-- **Works offline** — the whole app is static HTML/CSS/JS, so it also works when opened directly via `file://`.
-
-### Guest mode and saving
-
-In guest mode tabs and sprites are autosaved **in this browser only** (they survive reloads, but are not synced anywhere).
-Use **File → Download .aseprite** (Ctrl+S) to keep a real file. Signing in with GitHub enables **File → Save to Account**
-(sprites are stored in a private GitHub Gist) and the **Saved sprites** list on the Home tab.
-
-## GitHub sign-in
-
-GitHub OAuth needs a client secret, which cannot be shipped in a static GitHub Pages site, so sign-in uses a tiny OAuth proxy:
-
-1. **Create an OAuth App**: https://github.com/settings/developers → *New OAuth App*
-   - Homepage URL: `https://<user>.github.io/pseprite/`
-   - Authorization callback URL: `https://<user>.github.io/pseprite/`
-2. **Deploy a proxy** (Cloudflare Worker, Vercel Function, etc.) that exchanges the code for a token:
-
-   ```js
-   export default {
-     async fetch(request) {
-       const cors = {
-         'Access-Control-Allow-Origin': 'https://<user>.github.io',
-         'Access-Control-Allow-Headers': 'Content-Type',
-         'Access-Control-Allow-Methods': 'POST, OPTIONS'
-       };
-       if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
-       const { code, redirect_uri } = await request.json();
-       const res = await fetch('https://github.com/login/oauth/access_token', {
-         method: 'POST',
-         headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-         body: JSON.stringify({
-           client_id: env.GITHUB_CLIENT_ID,
-           client_secret: env.GITHUB_CLIENT_SECRET,
-           code, redirect_uri
-         })
-       });
-       return new Response(await res.text(), {
-         headers: { ...cors, 'Content-Type': 'application/json' }
-       });
-     }
-   };
-   ```
-
-   Store `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as Worker secrets — never in this repository.
-3. **Fill in `js/config.js`**:
-
-   ```js
-   window.PSEPRITE_CONFIG = {
-     githubClientId: "Ov23li...",
-     oauthProxyUrl: "https://your-worker.example.workers.dev/"
-   };
-   ```
-
-4. Commit and push. The **Sign in with GitHub** button then redirects to GitHub; after the callback the app calls
-   `GET /user` and enables **Save to Account** (private Gist `Pseprite sprites` → `pseprite-sprites.json`) and the
-   **Saved sprites** list on the Home tab.
-
-Until configured, the button shows setup instructions and the app works in guest mode with local autosave.
+A lightweight pixel-art editor for drawing, animating and exporting sprites. It supports layers, frames, palettes, common image formats (PNG, GIF, JPG, WebP, BMP) and saving/opening layered sprite files. Tabs and sprites are autosaved in your browser; signing in with GitHub lets you keep saved sprites in your GitHub account.
 
 ## Run locally
 
-No dependencies, no build:
+No dependencies or build required:
 
 - open `index.html` in any modern browser, or
-- serve the folder: `python -m http.server 8000` and open http://localhost:8000
+- serve the folder with `python -m http.server 8000` and open http://localhost:8000
 
-## Tests
+## Author
 
-```sh
-node tests/ase.test.js
-```
-
-The Node test-suite covers the drawing engine, `.ase` parser/writer and the GIF encoder (13 tests).
-
-## Project structure
-
-```
-index.html          UI markup (menus, panels, timeline, dialogs)
-css/style.css       skin, based on the bundled dark theme (see credits)
-js/engine.js        document model, blending, painting tools, history
-js/ase.js           .ase / .aseprite reader & writer
-js/gif.js           animated GIF encoder
-js/palettes.js      built-in palette collection
-js/config.js        GitHub OAuth client ID + OAuth proxy URL (empty = disabled)
-js/app.js           UI controller, canvas rendering, tools, timeline, tabs, dialogs
-assets/theme/       bundled dark theme skin (CC BY 4.0)
-assets/fonts/       Silkscreen pixel font (OFL 1.1)
-assets/icon*.png    original application icon
-tests/              Node test-suite and .ase fixtures
-```
-
-## Third-party assets and credits
-
-Pseprite's application code is written from scratch. A few visual assets keep their original licenses and are credited here:
-
-- **Default dark theme** (`assets/theme/`) — "Aseprite Default Theme", Copyright © 2009–2017 David Capello and Ilija Melentijevic, http://www.aseprite.org/
-  Licensed under **Creative Commons Attribution 4.0 International (CC BY 4.0)** — https://creativecommons.org/licenses/by/4.0/
-  The full license text is kept in `assets/theme/LICENSE.txt`.
-- **Application icon** (`assets/icon16.png`, `assets/icon32.png`, `assets/icon64.png`) — original pixel-art icon drawn for Pseprite.
-- **Palettes** (`js/palettes.js`) — community palette collection; each palette keeps its original name and author credits (DawnBringer, Arne, Endesga, Adigun Polack, PineTreePizza and others).
-- **UI pixel font** — [Silkscreen](https://fonts.google.com/specimen/Silkscreen) by Jason Kottke, licensed under the **SIL Open Font License 1.1** (`assets/fonts/OFL.txt`).
-- **`.aseprite` file format** — the reader/writer in `js/ase.js` is an independent implementation of the publicly documented `.aseprite`/`.ase` file format specification.
+Created by [mreclick](https://github.com/mreclick).
 
 ## License
 
-Original Pseprite code is provided as-is for learning and personal use.
-Bundled third-party assets remain under their own licenses listed above (the theme is CC BY 4.0).
+Pseprite is released under the [MIT License](LICENSE).
+
+Bundled third-party assets remain under their own licenses:
+
+- Dark theme skin (`assets/theme/`) — "Aseprite Default Theme", © 2009–2017 David Capello and Ilija Melentijevic, licensed under **CC BY 4.0** (see `assets/theme/LICENSE.txt`).
+- UI pixel font Silkscreen — © Jason Kottke, licensed under the **SIL Open Font License 1.1** (see `assets/fonts/OFL.txt`).
