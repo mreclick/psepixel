@@ -100,6 +100,8 @@
    * ================================================================== */
 
   let doc = null;
+  const openTabs = [];   // { id, doc, history, cam, frame, layerId, dirty, selection }
+  let activeTab = -1;    // -1 = Home tab
   const state = {
     history: new E.History(60),
     tool: 'pencil',
@@ -180,6 +182,22 @@
     setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 800);
   }
 
+  function u8ToB64(u8) {
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < u8.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+  }
+
+  function b64ToU8(b64) {
+    const bin = atob(b64);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8;
+  }
+
   function activeLayer() {
     return E.getLayer(doc, state.layerId) || doc.layers[doc.layers.length - 1] || null;
   }
@@ -194,6 +212,7 @@
   function markDirty() {
     state.dirty = true;
     updateTitle();
+    scheduleAutosave();
   }
 
   /* ================================================================== *
@@ -295,50 +314,262 @@
    *  Account (GitHub sign-in placeholder — enabled when published)
    * ================================================================== */
 
+  const GH_TOKEN_KEY = 'pseprite.gh.token';
+  const GH_STATE_KEY = 'pseprite.gh.state';
+  const GH_GIST_DESC = 'Pseprite sprites';
+
+  function ghConfig() { return window.PSEPRITE_CONFIG || {}; }
+
   const Auth = {
+    token: null,
     isLoggedIn: function () { return !!(state.auth && state.auth.user); },
     updateUI: function () {
       const btn = $('btn-login'), label = $('btn-login-label'), note = $('status-auth');
-      if (Auth.isLoggedIn()) {
-        btn.classList.add('signed-in');
-        label.textContent = state.auth.user.login + ' (Sign out)';
-        note.textContent = 'Signed in as ' + state.auth.user.login;
-      } else {
-        btn.classList.remove('signed-in');
-        label.textContent = 'Sign in with GitHub';
-        note.textContent = 'Guest · account saving off';
+      if (btn) {
+        if (Auth.isLoggedIn()) {
+          btn.classList.add('signed-in');
+          if (label) label.textContent = state.auth.user.login + ' (Sign out)';
+          if (note) note.textContent = 'Signed in as ' + state.auth.user.login;
+        } else {
+          btn.classList.remove('signed-in');
+          if (label) label.textContent = 'Sign in with GitHub';
+          if (note) note.textContent = 'Guest · saved in this browser only';
+        }
       }
+      updateHomeAuthUI();
+    },
+    api: async function (path, opts) {
+      opts = opts || {};
+      const headers = Object.assign({
+        'Accept': 'application/vnd.github+json',
+        'Authorization': 'Bearer ' + (Auth.token || '')
+      }, opts.headers || {});
+      const res = await fetch('https://api.github.com' + path, {
+        method: opts.method || 'GET',
+        headers: headers,
+        body: opts.body
+      });
+      if (res.status === 204) return null;
+      const data = await res.json().catch(function () { return null; });
+      if (!res.ok) {
+        const msg = data && data.message ? data.message : ('GitHub API error ' + res.status);
+        throw new Error(msg);
+      }
+      return data;
     },
     login: function () {
-      openModal({
-        title: 'Sign in with GitHub',
-        width: 430,
-        body: '<p><b>GitHub sign-in is not connected yet.</b></p>' +
-          '<p>It will be enabled together with cloud saving when Pseprite is published on GitHub Pages ' +
-          '(OAuth app + a small storage backend are required).</p>' +
-          '<p>Right now Pseprite runs in <b>guest mode</b>: nothing is saved between page reloads. ' +
-          'Use <code>File → Download .aseprite</code>, <code>Export PNG</code>, <code>Sprite Sheet</code> or <code>Animated GIF</code> to keep your work.</p>',
-        buttons: [{ label: 'OK', primary: true }]
-      });
+      const cfg = ghConfig();
+      if (!cfg.githubClientId || !cfg.oauthProxyUrl) {
+        openModal({
+          title: 'Sign in with GitHub',
+          width: 460,
+          body: '<p><b>GitHub sign-in is not configured yet.</b></p>' +
+            '<p>To enable it, create a GitHub OAuth App, deploy a small OAuth proxy that exchanges the code for ' +
+            'a token, and fill in <code>js/config.js</code> (<code>githubClientId</code> and <code>oauthProxyUrl</code>). ' +
+            'Step-by-step instructions are in the README section <b>GitHub sign-in</b>.</p>' +
+            '<p>Meanwhile your tabs and sprites are <b>autosaved in this browser</b> and survive page reloads. ' +
+            'Use <code>File → Download .aseprite</code> to keep a copy as a file.</p>',
+          buttons: [{ label: 'OK', primary: true }]
+        });
+        return;
+      }
+      const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      try { sessionStorage.setItem(GH_STATE_KEY, nonce); } catch (e) {}
+      const redirect = location.origin + location.pathname;
+      const url = 'https://github.com/login/oauth/authorize' +
+        '?client_id=' + encodeURIComponent(cfg.githubClientId) +
+        '&redirect_uri=' + encodeURIComponent(redirect) +
+        '&scope=' + encodeURIComponent('gist read:user') +
+        '&state=' + encodeURIComponent(nonce);
+      location.href = url;
     },
-    logout: function () { state.auth.user = null; Auth.updateUI(); refreshMenus(); toast('Signed out'); },
-    saveToAccount: function () {
+    handleRedirect: async function () {
+      const params = new URLSearchParams(location.search);
+      const code = params.get('code'), st = params.get('state');
+      if (!code) return;
+      const clean = function () {
+        try {
+          params.delete('code'); params.delete('state');
+          const q = params.toString();
+          history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
+        } catch (e) {}
+      };
+      let saved = null;
+      try { saved = sessionStorage.getItem(GH_STATE_KEY); sessionStorage.removeItem(GH_STATE_KEY); } catch (e) {}
+      if (saved && st && saved !== st) {
+        clean();
+        toast('GitHub sign-in failed: state mismatch', 'error');
+        return;
+      }
+      const cfg = ghConfig();
+      if (!cfg.oauthProxyUrl) { clean(); return; }
+      try {
+        const res = await fetch(cfg.oauthProxyUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: code, redirect_uri: location.origin + location.pathname })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.access_token) throw new Error((data && data.error) || 'No access token returned');
+        Auth.token = data.access_token;
+        try { localStorage.setItem(GH_TOKEN_KEY, Auth.token); } catch (e) {}
+        const user = await Auth.api('/user');
+        state.auth.user = user;
+        clean();
+        Auth.updateUI();
+        refreshHomeSaved();
+        toast('Signed in as ' + user.login, 'ok');
+      } catch (err) {
+        clean();
+        toast('GitHub sign-in failed: ' + (err && err.message ? err.message : err), 'error');
+      }
+    },
+    init: async function () {
+      try { Auth.token = localStorage.getItem(GH_TOKEN_KEY) || null; } catch (e) {}
+      if (Auth.token) {
+        try {
+          const user = await Auth.api('/user');
+          state.auth.user = user;
+        } catch (err) {
+          Auth.token = null;
+          try { localStorage.removeItem(GH_TOKEN_KEY); } catch (e) {}
+        }
+      }
+      Auth.updateUI();
+      await Auth.handleRedirect();
+      if (Auth.isLoggedIn()) refreshHomeSaved();
+    },
+    logout: function () {
+      state.auth.user = null;
+      Auth.token = null;
+      try { localStorage.removeItem(GH_TOKEN_KEY); } catch (e) {}
+      Auth.updateUI();
+      if (doc) refreshMenus();
+      toast('Signed out');
+    },
+    saveToAccount: async function () {
       if (!Auth.isLoggedIn()) { Auth.login(); return; }
-      toast('Cloud saving will be available after deployment', 'error');
+      if (!doc) return;
+      try {
+        toast('Saving to GitHub…');
+        const bytes = await Ase.serialize(doc);
+        const b64 = u8ToB64(bytes);
+        const list = await Auth.api('/gists?per_page=100');
+        const gist = (list || []).find(function (g) { return g.description === GH_GIST_DESC; });
+        let data = {};
+        if (gist) {
+          const full = await Auth.api('/gists/' + gist.id);
+          const f = full && full.files ? full.files['pseprite-sprites.json'] : null;
+          if (f && !f.truncated && f.content) { try { data = JSON.parse(f.content) || {}; } catch (e) { data = {}; } }
+          else if (f && f.truncated && f.raw_url) {
+            const raw = await fetch(f.raw_url, { headers: { 'Authorization': 'Bearer ' + Auth.token } });
+            if (raw.ok) { try { data = JSON.parse(await raw.text()) || {}; } catch (e) { data = {}; } }
+          }
+        }
+        data[doc.name] = b64;
+        const body = JSON.stringify({
+          description: GH_GIST_DESC, public: false,
+          files: { 'pseprite-sprites.json': { content: JSON.stringify(data) } }
+        });
+        if (gist) {
+          await Auth.api('/gists/' + gist.id, { method: 'PATCH', body: JSON.stringify({ files: { 'pseprite-sprites.json': { content: JSON.stringify(data) } } }) });
+        } else {
+          await Auth.api('/gists', { method: 'POST', body: body });
+        }
+        toast('Saved "' + doc.name + '" to your GitHub account', 'ok');
+        refreshHomeSaved();
+      } catch (err) {
+        toast('Could not save to GitHub: ' + (err && err.message ? err.message : err), 'error');
+      }
     }
   };
+
+  async function loadAccountSprites() {
+    const list = await Auth.api('/gists?per_page=100');
+    const gist = (list || []).find(function (g) { return g.description === GH_GIST_DESC; });
+    if (!gist) return {};
+    const full = await Auth.api('/gists/' + gist.id);
+    const f = full && full.files ? full.files['pseprite-sprites.json'] : null;
+    if (!f) return {};
+    if (!f.truncated && f.content) return JSON.parse(f.content) || {};
+    if (f.raw_url) {
+      const raw = await fetch(f.raw_url, { headers: { 'Authorization': 'Bearer ' + Auth.token } });
+      if (raw.ok) return JSON.parse(await raw.text()) || {};
+    }
+    return {};
+  }
+
+  async function refreshHomeSaved() {
+    const guest = $('home-guest'), acc = $('home-account'), listEl = $('home-saved-list');
+    if (!guest || !acc) return;
+    const logged = Auth.isLoggedIn();
+    guest.hidden = logged;
+    acc.hidden = !logged;
+    if (!logged) return;
+    const nameEl = $('home-account-name');
+    if (nameEl) nameEl.textContent = 'Signed in as ' + state.auth.user.login;
+    if (!listEl) return;
+    listEl.innerHTML = '<div class="home-note">Loading saved sprites…</div>';
+    try {
+      const data = await loadAccountSprites();
+      const names = Object.keys(data);
+      if (!names.length) {
+        listEl.innerHTML = '<div class="home-note">No saved sprites yet. Open or create a sprite and use <b>File → Save to Account</b>.</div>';
+        return;
+      }
+      listEl.innerHTML = '';
+      names.forEach(function (name) {
+        const b = document.createElement('button');
+        b.className = 'home-saved-item';
+        b.textContent = name + '.aseprite';
+        b.addEventListener('click', async function () {
+          try {
+            const bytes = b64ToU8(data[name]);
+            const res = await Ase.parse(bytes.buffer);
+            if (res.doc && res.doc.width && res.doc.height) {
+              res.doc.name = name;
+              openDocTab(res.doc, null);
+              toast('Opened ' + name + ' from GitHub', 'ok');
+            } else toast('Saved item has no sprite', 'error');
+          } catch (err) { toast('Could not open saved sprite: ' + (err && err.message ? err.message : err), 'error'); }
+        });
+        listEl.appendChild(b);
+      });
+    } catch (err) {
+      listEl.innerHTML = '<div class="home-note">Could not load saved sprites: ' + esc(err && err.message ? err.message : String(err)) + '</div>';
+    }
+  }
+
+  function updateHomeAuthUI() {
+    const guest = $('home-guest'), acc = $('home-account');
+    if (!guest || !acc) return;
+    const logged = Auth.isLoggedIn();
+    guest.hidden = logged;
+    acc.hidden = !logged;
+    if (logged) {
+      const nameEl = $('home-account-name');
+      if (nameEl) nameEl.textContent = 'Signed in as ' + state.auth.user.login;
+    }
+  }
 
   /* ================================================================== *
    *  Document title, caches and screen rendering
    * ================================================================== */
 
   function updateTitle() {
-    const name = ensureExt(doc ? doc.name : 'Sprite', '.aseprite');
-    const el = $('doc-name');
-    if (el) el.textContent = name;
-    const mod = $('doc-modified');
-    if (mod) mod.classList.toggle('visible', !!state.dirty);
+    if (!doc) {
+      document.title = 'Pseprite';
+      return;
+    }
+    const name = ensureExt(doc.name, '.aseprite');
     document.title = (state.dirty ? '• ' : '') + name + ' — Pseprite';
+    const active = document.querySelector('#tabs .doc-tab.active');
+    if (active) {
+      const n = active.querySelector('.tab-name');
+      if (n) n.textContent = name;
+      const mod = active.querySelector('.tab-mod');
+      if (mod) mod.classList.toggle('visible', !!state.dirty);
+    }
   }
 
   function invalidate() {
@@ -1570,7 +1801,10 @@
       b.dataset.tool = id;
       b.title = t.name + (t.key ? ' (' + t.key.toUpperCase() + ')' : '');
       const s = SKIN[t.icon];
-      b.style.backgroundPosition = (8 - s[0]) + 'px ' + (6 - s[1]) + 'px';
+      const ico = document.createElement('span');
+      ico.className = 'tool-ico';
+      ico.style.backgroundPosition = (-s[0]) + 'px ' + (-s[1]) + 'px';
+      b.appendChild(ico);
       b.addEventListener('click', function () { setTool(id); });
       tb.appendChild(b);
     });
@@ -1705,6 +1939,7 @@
     refreshMenus();
     Auth.updateUI();
     requestRender();
+    scheduleAutosave();
   }
 
   function undo() {
@@ -2256,7 +2491,7 @@
     $('btn-first').addEventListener('click', function () { goFrame(0); });
     $('btn-prev').addEventListener('click', function () { goFrame(state.frame - 1); });
     $('btn-next').addEventListener('click', function () { goFrame(state.frame + 1); });
-    $('btn-last').addEventListener('click', function () { goFrame(doc.frames.length - 1); });
+    $('btn-last').addEventListener('click', function () { if (doc) goFrame(doc.frames.length - 1); });
     $('btn-play').addEventListener('click', togglePlayback);
     $('btn-onion').addEventListener('click', toggleOnion);
     $('btn-loop').addEventListener('click', function () {
@@ -2501,7 +2736,6 @@
   }
 
   function newSpriteDialog() {
-    if (!confirmDiscard()) return;
     const form = document.createElement('div');
     form.innerHTML =
       '<div class="form-grid">' +
@@ -2710,7 +2944,7 @@
       '<p>The editor source and file-format work are based on the public Aseprite source code and documentation: ' +
       '<a href="https://github.com/aseprite/aseprite" target="_blank" rel="noopener">github.com/aseprite/aseprite</a>. ' +
       'The dark theme skin is from the Aseprite Default Theme (CC-BY-4.0); palettes come from Aseprite\'s bundled community extension palettes and keep their authors\' credits.</p>' +
-      '<p><b>Guest mode:</b> nothing is stored between page reloads. Use <code>File → Download .aseprite</code> (Ctrl+S) to keep a copy, and sign in with GitHub once cloud saving is enabled in the published build.</p>' +
+      '<p><b>Autosave:</b> your open tabs and sprites are autosaved in this browser and restored after a reload. Use <code>File → Download .aseprite</code> (Ctrl+S) to keep a copy as a file, and sign in with GitHub to save sprites to your account.</p>' +
       '<p class="dim">Pseprite is an independent project and is not affiliated with or endorsed by the Aseprite authors.</p>';
     openModal({
       title: 'About Pseprite', body: body, width: 520,
@@ -2775,39 +3009,285 @@
    *  Documents: create, open, import, export
    * ================================================================== */
 
-  function setDoc(newDoc, filename) {
-    if (!newDoc || !newDoc.width || !newDoc.height) return false;
-    if (state.playing) {
-      state.playing = false;
-      if (state.playRaf) cancelAnimationFrame(state.playRaf);
-      state.playRaf = 0;
-    }
-    doc = newDoc;
-    if (filename != null) doc.name = stripExt(filename) || 'Sprite';
-    doc.name = stripExt(doc.name) || 'Sprite';
-    if (!doc.palette || !doc.palette.length) {
+  /* ---------------------- Tabs (Home + one tab per sprite) ---------------------- */
+
+  function tabId() { return 't' + Math.random().toString(36).slice(2, 9); }
+
+  function normalizeDoc(d, filename) {
+    if (filename != null) d.name = stripExt(filename) || 'Sprite';
+    d.name = stripExt(d.name) || 'Sprite';
+    if (!d.palette || !d.palette.length) {
       const p = defaultPalette();
-      doc.palette = p.colors.slice();
-      doc.paletteName = p.id;
+      d.palette = p.colors.slice();
+      d.paletteName = p.id;
     }
-    if (!doc.paletteName) doc.paletteName = 'custom';
-    if (!doc.tags) doc.tags = [];
-    if (!doc.layers.length) {
-      doc.layers.push({ id: doc.nextLayerId++, name: 'Layer 1', visible: true, opacity: 255, blendMode: 0 });
+    if (!d.paletteName) d.paletteName = 'custom';
+    if (!d.tags) d.tags = [];
+    if (!d.layers.length) {
+      d.layers.push({ id: d.nextLayerId++, name: 'Layer 1', visible: true, opacity: 255, blendMode: 0 });
     }
-    state.history.clear();
-    state.selection = null;
+    return d;
+  }
+
+  function makeTab(d, opts) {
+    opts = opts || {};
+    return {
+      id: tabId(),
+      doc: d,
+      history: new E.History(60),
+      cam: { zoom: 8, ox: 0, oy: 0 },
+      frame: 0,
+      layerId: d.layers[d.layers.length - 1].id,
+      dirty: !!opts.dirty,
+      selection: null
+    };
+  }
+
+  function snapshotActiveTab() {
+    if (activeTab < 0 || !openTabs[activeTab] || !doc) return;
+    const t = openTabs[activeTab];
+    t.doc = doc;
+    t.history = state.history;
+    t.cam = state.cam;
+    t.frame = state.frame;
+    t.layerId = state.layerId;
+    t.dirty = state.dirty;
+    t.selection = state.selection;
+  }
+
+  function applyLayoutMode() {
+    const home = activeTab < 0 || !doc;
+    const app = $('app');
+    if (app) app.classList.toggle('home-active', home);
+    const hs = $('home-screen');
+    if (hs) hs.hidden = !home;
+    const vp = $('viewport');
+    if (vp) vp.style.display = home ? 'none' : '';
+    if (home) {
+      updateStatusForHome();
+    }
+  }
+
+  function updateStatusForHome() {
+    const hint = $('status-hint');
+    if (hint) hint.textContent = 'Pseprite — open a file or create a new sprite';
+    const coords = $('status-coords'); if (coords) coords.textContent = '—';
+    const size = $('status-size'); if (size) size.textContent = '';
+    const zoom = $('status-zoom'); if (zoom) zoom.textContent = '';
+    const fr = $('status-frame'); if (fr) fr.textContent = '';
+  }
+
+  function renderTabs() {
+    const host = $('tabs');
+    if (!host) return;
+    host.innerHTML = '';
+    const home = document.createElement('div');
+    home.className = 'tab home-tab' + (activeTab < 0 ? ' active' : '');
+    home.title = 'Home';
+    home.innerHTML = '<span class="tab-name">Home</span>';
+    home.addEventListener('click', function () { activateTab(-1); });
+    host.appendChild(home);
+    openTabs.forEach(function (t, i) {
+      const el = document.createElement('div');
+      el.className = 'tab doc-tab' + (i === activeTab ? ' active' : '');
+      el.title = ensureExt(t.doc.name, '.aseprite');
+      el.innerHTML = '<img src="assets/ase16.png" width="10" height="10" alt="" class="tab-icon">' +
+        '<span class="tab-name"></span>' +
+        '<span class="tab-mod' + (t.dirty ? ' visible' : '') + '" title="Unsaved changes">•</span>' +
+        '<button class="tab-close" title="Close tab">✕</button>';
+      el.querySelector('.tab-name').textContent = ensureExt(t.doc.name, '.aseprite');
+      el.addEventListener('click', function (ev) {
+        if (ev.target && ev.target.closest && ev.target.closest('.tab-close')) return;
+        activateTab(i);
+      });
+      el.querySelector('.tab-close').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        closeTab(i);
+      });
+      host.appendChild(el);
+    });
+    const fill = document.createElement('div');
+    fill.className = 'tabs-filler';
+    host.appendChild(fill);
+    const add = document.createElement('button');
+    add.className = 'tab-add';
+    add.title = 'New sprite (Ctrl+N)';
+    add.textContent = '+';
+    add.addEventListener('click', function () { newSpriteDialog(); });
+    host.appendChild(add);
+  }
+
+  function loadTabIntoState(idx) {
+    const t = openTabs[idx];
+    activeTab = idx;
+    doc = t.doc;
+    state.history = t.history;
+    state.cam = t.cam;
+    state.frame = t.frame;
+    state.layerId = t.layerId;
+    state.dirty = t.dirty;
+    state.selection = t.selection || null;
     state.previewBuf = null;
     state.stroke = null;
+  }
+
+  function activateTab(idx) {
+    if (idx === activeTab && ((idx < 0) === (activeTab < 0))) { renderTabs(); return; }
+    snapshotActiveTab();
+    if (state.playing) stopPlayback();
+    if (idx < 0) {
+      activeTab = -1;
+      doc = null;
+      state.history = new E.History(60);
+      state.selection = null;
+      state.previewBuf = null;
+      state.stroke = null;
+      state.dirty = false;
+      applyLayoutMode();
+      renderTabs();
+      updateTitle();
+      updateAuthUIOnly();
+      renderHome();
+      syncHomeUI();
+      scheduleAutosave();
+      return;
+    }
+    idx = clamp(idx, 0, openTabs.length - 1);
+    loadTabIntoState(idx);
+    applyLayoutMode();
+    renderTabs();
+    refreshAll();
+    updateTimelineButtons();
+    measureViewport();
+    requestRender();
+    updateTitle();
+    scheduleAutosave();
+  }
+
+  function closeTab(idx) {
+    const t = openTabs[idx];
+    if (!t) return;
+    openTabs.splice(idx, 1);
+    if (activeTab === idx) {
+      if (openTabs.length) {
+        const next = Math.min(idx, openTabs.length - 1);
+        activeTab = -1;
+        loadTabIntoState(next);
+        applyLayoutMode();
+        renderTabs();
+        refreshAll();
+        updateTimelineButtons();
+        measureViewport();
+        requestRender();
+        updateTitle();
+      } else {
+        activeTab = -1;
+        doc = null;
+        applyLayoutMode();
+        renderTabs();
+        updateTitle();
+        renderHome();
+      }
+    } else {
+      if (activeTab > idx) activeTab--;
+      snapshotActiveTab();
+      renderTabs();
+    }
+    scheduleAutosave();
+  }
+
+  /* ---------------------- Local session autosave (survives reload) ---------------------- */
+
+  let autosaveTimer = 0;
+  let autosaveBusy = false;
+
+  function scheduleAutosave() {
+    if (autosaveTimer) clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(function () { autosaveTimer = 0; saveSession(); }, 350);
+  }
+
+  async function saveSession() {
+    if (autosaveBusy) { scheduleAutosave(); return; }
+    autosaveBusy = true;
+    try {
+      snapshotActiveTab();
+      const items = [];
+      for (let i = 0; i < openTabs.length; i++) {
+        const t = openTabs[i];
+        try {
+          const bytes = await Ase.serialize(t.doc);
+          items.push({ name: t.doc.name, dirty: !!t.dirty, data: u8ToB64(bytes) });
+        } catch (err) {
+          console.warn('autosave: could not serialize', t.doc.name, err);
+        }
+      }
+      const session = { v: 1, active: activeTab, tabs: items, savedAt: Date.now() };
+      localStorage.setItem('pseprite.session.v1', JSON.stringify(session));
+    } catch (err) {
+      console.warn('autosave failed', err);
+    }
+    autosaveBusy = false;
+  }
+
+  async function restoreSession() {
+    let data = null;
+    try { data = JSON.parse(localStorage.getItem('pseprite.session.v1') || 'null'); } catch (e) { data = null; }
+    if (!data || !Array.isArray(data.tabs) || !data.tabs.length) return false;
+    let count = 0;
+    for (let i = 0; i < data.tabs.length; i++) {
+      const item = data.tabs[i];
+      try {
+        const bytes = b64ToU8(item.data);
+        const res = await Ase.parse(bytes.buffer);
+        if (res && res.doc && res.doc.width && res.doc.height) {
+          normalizeDoc(res.doc, null);
+          res.doc.name = item.name || res.doc.name || 'Sprite';
+          openTabs.push(makeTab(res.doc, { dirty: !!item.dirty }));
+          count++;
+        }
+      } catch (err) {
+        console.warn('restore: could not parse saved tab', err);
+      }
+    }
+    if (!count) return false;
+    const idx = clamp((data.active | 0), 0, openTabs.length - 1);
+    loadTabIntoState(idx);
+    return true;
+  }
+
+  function updateAuthUIOnly() {
+    if (typeof Auth !== 'undefined' && Auth.updateUI) Auth.updateUI();
+  }
+
+  function renderHome() {
+    if (activeTab >= 0 && doc) return;
+    syncHomeUI();
+  }
+
+  function syncHomeUI() {
+    updateHomeAuthUI();
+  }
+
+  /* Opens a document in a NEW tab (previous tabs stay open). */
+  function setDoc(newDoc, filename) {
+    if (!newDoc || !newDoc.width || !newDoc.height) return false;
+    if (state.playing) stopPlayback();
+    normalizeDoc(newDoc, filename);
+    const tab = makeTab(newDoc);
+    openTabs.push(tab);
+    loadTabIntoState(openTabs.length - 1);
+    state.selection = null;
     state.frame = 0;
     state.dirty = false;
-    state.layerId = doc.layers[doc.layers.length - 1].id;
-    if (state.tool === 'move' || state.tool === 'hand') { /* keep the current tool */ }
+    state.history.clear();
+    applyLayoutMode();
+    renderTabs();
     refreshAll();
     updateTimelineButtons();
     measureViewport();
     fitView();
     updateTitle();
+    scheduleAutosave();
     return true;
   }
 
@@ -2884,7 +3364,6 @@
           }
           return;
         }
-        if (!confirmDiscard()) return;
         res.doc.name = stripExtName(file.name) || 'Sprite';
         setDoc(res.doc, null);
         toast('Opened ' + file.name + (res.warnings.length ? ' — ' + res.warnings[0] : ''), res.warnings.length ? '' : 'ok');
@@ -2892,7 +3371,6 @@
       }
       if (IMAGE_EXTS.indexOf(ext) >= 0) {
         const img = await decodeImageFile(file);
-        if (!confirmDiscard()) return;
         const pal = defaultPalette();
         const nd = E.createDoc({
           width: img.w, height: img.h, name: stripExtName(file.name) || 'Sprite',
@@ -3087,6 +3565,14 @@
       if (ev.key === 'Escape') { ev.preventDefault(); modalStack[modalStack.length - 1].close(); }
       return;
     }
+    if (!doc) {
+      const ctrlKey = ev.ctrlKey || ev.metaKey;
+      const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+      if (ctrlKey && k === 'n') { ev.preventDefault(); newSpriteDialog(); return; }
+      if (ctrlKey && k === 'o') { ev.preventDefault(); if ($('file-open')) $('file-open').click(); return; }
+      if (ev.key === 'F1') { ev.preventDefault(); shortcutsDialog(); return; }
+      return;
+    }
     if (isTypingTarget(ev.target)) return;
     const key = ev.key;
     const lower = key.length === 1 ? key.toLowerCase() : key;
@@ -3216,12 +3702,9 @@
       const files = ev.dataTransfer.files;
       if (files && files.length) openFileObject(files[0]);
     });
-    window.addEventListener('beforeunload', function (ev) {
-      if (state.dirty) {
-        ev.preventDefault();
-        ev.returnValue = '';
-        return '';
-      }
+    window.addEventListener('pagehide', function () { saveSession(); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') saveSession();
     });
   }
 
@@ -3248,7 +3731,7 @@
     });
   }
 
-  function init() {
+  async function init() {
     bindViewport();
     initColorUI();
     initToolbar();
@@ -3260,6 +3743,9 @@
     $('btn-login').addEventListener('click', function () {
       if (Auth.isLoggedIn()) Auth.logout(); else Auth.login();
     });
+    if ($('home-new')) $('home-new').addEventListener('click', function () { newSpriteDialog(); });
+    if ($('home-open')) $('home-open').addEventListener('click', function () { $('file-open').click(); });
+    if ($('home-signin')) $('home-signin').addEventListener('click', function () { Auth.login(); });
     // Keep keyboard shortcuts working after clicking toolbar/menu buttons:
     // do not leave focus on buttons (Space / Enter / letter keys are editor shortcuts).
     document.addEventListener('click', function (ev) {
@@ -3267,23 +3753,37 @@
       if (b) b.blur();
     });
 
-    const pal = defaultPalette();
-    const nd = E.createDoc({
-      width: 200, height: 100, name: 'Sprite',
-      palette: pal.colors, paletteName: pal.id, layerName: 'Layer 1'
-    });
     state.fg = [26, 29, 36, 255];
     state.bg = [255, 255, 255, 255];
     state.activeSlot = 'fg';
-    setDoc(nd, null);
-    measureViewport();
-    fitView();
+
+    let restored = false;
+    try { restored = await restoreSession(); } catch (e) { console.warn('restore failed', e); }
+    if (restored) {
+      applyLayoutMode();
+      renderTabs();
+      refreshAll();
+      updateTimelineButtons();
+      measureViewport();
+      fitView();
+      updateTitle();
+    } else {
+      activeTab = -1;
+      doc = null;
+      state.history = new E.History(60);
+      applyLayoutMode();
+      renderTabs();
+      updateTitle();
+      renderHome();
+    }
     setInterval(function () {
       if (!state.selection) return;
       state.ants = (state.ants + 1) % 8;
       requestRender();
     }, ANIM_MS);
     updateTimelineButtons();
+    updateAuthUIOnly();
+    Auth.init();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

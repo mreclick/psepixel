@@ -138,15 +138,39 @@
     <aside id="toolbar" aria-label="Tools"></aside>
 
     <section id="editor">
-      <div id="tabs">
-        <div class="tab active" id="doc-tab" title="Current sprite">
-          <img src="assets/ase16.png" width="10" height="10" alt="" class="tab-icon">
-          <span id="doc-name">Sprite.aseprite</span>
-          <span id="doc-modified" class="tab-mod" title="Unsaved changes">•</span>
-        </div>
-        <div class="tabs-filler"></div>
-      </div>
+      <div id="tabs"></div>
       <div id="viewport"><canvas id="view" tabindex="0"></canvas></div>
+      <div id="home-screen" hidden>
+        <div class="home-col home-left">
+          <div class="home-actions">
+            <button class="home-action" id="home-new"><span class="home-action-ico">＋</span><span>New File...</span></button>
+            <button class="home-action" id="home-open"><span class="home-action-ico">▸</span><span>Open File...</span></button>
+          </div>
+          <div class="home-section">
+            <div class="home-title">Saved sprites</div>
+            <div class="home-panel" id="home-saved-panel">
+              <div id="home-guest">
+                <p class="home-note">Sign in with GitHub to save your sprites to your account and open them anywhere.</p>
+                <button id="home-signin" class="btn primary">Sign in with GitHub</button>
+              </div>
+              <div id="home-account" hidden>
+                <div id="home-account-name" class="home-account-name"></div>
+                <div id="home-saved-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="home-col home-right">
+          <div class="home-section">
+            <div class="home-title">News</div>
+            <div class="home-panel home-news">
+              <div class="home-news-item"><b>Pseprite 1.0</b><br>Pixel-art editor in your browser — opens, edits and saves real <code>.aseprite</code> files.</div>
+              <div class="home-news-item"><b>Tabs &amp; autosave</b><br>Your tabs and sprites are kept in this browser between page reloads.</div>
+              <div class="home-news-item"><b>About</b><br>Pseprite is an independent project, not Aseprite. Credits are in the README.</div>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <aside id="rightdock">
@@ -217,7 +241,7 @@
   <footer id="statusbar">
     <span id="status-hint"></span>
     <span class="sb-right">
-      <span id="status-auth" class="auth-note" title="GitHub sign-in is not connected yet — nothing is saved between page reloads">Guest · account saving off</span>
+      <span id="status-auth" class="auth-note" title="Sprites are autosaved in this browser. Sign in with GitHub to save them to your account.">Guest · account saving off</span>
       <span id="status-coords">—</span>
       <span id="status-size"></span>
       <span id="status-zoom"></span>
@@ -234,6 +258,7 @@
 <input type="file" id="file-open" hidden accept=".ase,.aseprite,.png,.gif,.jpg,.jpeg,.webp,.bmp,.gpl,.hex,.txt">
 <input type="file" id="file-palette" hidden accept=".gpl,.hex,.txt,.ase,.aseprite">
 
+<script src="js/config.js"></script>
 <script src="js/palettes.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/ase.js"></script>
