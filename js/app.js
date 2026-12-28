@@ -542,6 +542,12 @@
         } else {
           await Auth.api('/gists', { method: 'POST', body: body });
         }
+        const tab = openTabs.find(function (t) { return t.doc === doc; });
+        if (tab) tab.dirty = false;
+        state.dirty = false;
+        updateTitle();
+        refreshMenus();
+        renderTabs();
         toast('Saved "' + doc.name + '" to your GitHub account', 'ok');
         refreshHomeSaved();
       } catch (err) {
