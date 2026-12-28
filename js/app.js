@@ -3396,6 +3396,28 @@
   function closeTab(idx) {
     const t = openTabs[idx];
     if (!t) return;
+    if (state.stroke && idx === activeTab) { toast('Finish the current stroke before closing the tab'); return; }
+    const dirty = idx === activeTab ? state.dirty : t.dirty;
+    if (dirty) {
+      openModal({
+        title: 'Close Sprite',
+        width: 430,
+        body: '<p>The sprite <b>' + esc(t.doc.name || 'Sprite') + '</b> has unsaved changes.</p>' +
+          '<p>If you close this tab, its changes will be lost. Save it to your GitHub account or download a copy first if you want to keep them.</p>',
+        buttons: [
+          { label: 'Cancel' },
+          { label: 'Close Tab', danger: true, onClick: function () { closeTabForce(idx); } }
+        ]
+      });
+      return;
+    }
+    closeTabForce(idx);
+  }
+
+  function closeTabForce(idx) {
+    const t = openTabs[idx];
+    if (!t) return;
+    if (state.stroke && idx === activeTab) cancelStroke();
     openTabs.splice(idx, 1);
     if (activeTab === idx) {
       if (openTabs.length) {
