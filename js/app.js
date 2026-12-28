@@ -3089,7 +3089,7 @@
       const el = document.createElement('div');
       el.className = 'tab doc-tab' + (i === activeTab ? ' active' : '');
       el.title = ensureExt(t.doc.name, '.aseprite');
-      el.innerHTML = '<img src="assets/ase16.png" width="10" height="10" alt="" class="tab-icon">' +
+        el.innerHTML = '<img src="assets/icon16.png" width="10" height="10" alt="" class="tab-icon">' +
         '<span class="tab-name"></span>' +
         '<span class="tab-mod' + (t.dirty ? ' visible' : '') + '" title="Unsaved changes">•</span>' +
         '<button class="tab-close" title="Close tab">✕</button>';

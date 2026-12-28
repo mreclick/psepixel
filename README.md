@@ -105,7 +105,7 @@ js/config.js        GitHub OAuth client ID + OAuth proxy URL (empty = disabled)
 js/app.js           UI controller, canvas rendering, tools, timeline, tabs, dialogs
 assets/theme/       bundled dark theme skin (CC BY 4.0)
 assets/fonts/       Silkscreen pixel font (OFL 1.1)
-assets/ase*.png     application icon
+assets/icon*.png    original application icon
 tests/              Node test-suite and .ase fixtures
 ```
 
@@ -116,7 +116,7 @@ Pseprite's application code is written from scratch. A few visual assets keep th
 - **Default dark theme** (`assets/theme/`) — "Aseprite Default Theme", Copyright © 2009–2017 David Capello and Ilija Melentijevic, http://www.aseprite.org/
   Licensed under **Creative Commons Attribution 4.0 International (CC BY 4.0)** — https://creativecommons.org/licenses/by/4.0/
   The full license text is kept in `assets/theme/LICENSE.txt`.
-- **Application icon** (`assets/ase16.png`, `assets/ase32.png`, `assets/ase64.png`) — icon artwork by the Aseprite authors; all rights and trademarks belong to them. Used here only as the application icon.
+- **Application icon** (`assets/icon16.png`, `assets/icon32.png`, `assets/icon64.png`) — original pixel-art icon drawn for Pseprite.
 - **Palettes** (`js/palettes.js`) — community palette collection; each palette keeps its original name and author credits (DawnBringer, Arne, Endesga, Adigun Polack, PineTreePizza and others).
 - **UI pixel font** — [Silkscreen](https://fonts.google.com/specimen/Silkscreen) by Jason Kottke, licensed under the **SIL Open Font License 1.1** (`assets/fonts/OFL.txt`).
 - **`.aseprite` file format** — the reader/writer in `js/ase.js` is an independent implementation of the publicly documented `.aseprite`/`.ase` file format specification.
