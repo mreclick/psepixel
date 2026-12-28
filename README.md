@@ -1,6 +1,6 @@
 # Pseprite
 
-Pseprite is an independently written pixel-art editor that runs entirely in your browser — no installation, no external libraries and no build step.
+Pseprite is an independently written pixel-art editor that runs entirely in your browser - no installation, no external libraries and no build step.
 
 **Live demo:** https://mreclick.github.io/pseprite/
 
