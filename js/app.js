@@ -1013,21 +1013,51 @@
     }
   }
 
+  function selectionContains(x, y) {
+    return !!(state.selection && x >= 0 && y >= 0 && x < doc.width && y < doc.height &&
+      state.selection.mask[y * doc.width + x]);
+  }
+
+  function restoreMaskedRegion(s, x0, y0, x1, y1) {
+    if (!s.selMask || !s.base) return;
+    const W = s.cel.w, H = s.cel.h, d = s.cel.data, base = s.base, mask = s.selMask;
+    const r = Math.ceil(state.brush.size / 2) + 3;
+    const ax = Math.max(0, Math.floor(Math.min(x0, x1) - r));
+    const ay = Math.max(0, Math.floor(Math.min(y0, y1) - r));
+    const bx = Math.min(W - 1, Math.ceil(Math.max(x0, x1) + r));
+    const by = Math.min(H - 1, Math.ceil(Math.max(y0, y1) + r));
+    for (let y = ay; y <= by; y++) {
+      const row = y * W;
+      for (let x = ax; x <= bx; x++) {
+        const gi = row + x;
+        if (!mask[gi]) continue;
+        const o = gi * 4;
+        d[o] = base[o]; d[o + 1] = base[o + 1]; d[o + 2] = base[o + 2]; d[o + 3] = base[o + 3];
+      }
+    }
+  }
+
   function beginFreehand(tool, sp, color) {
     const layer = requireLayer();
     if (!layer) return null;
     const label = tool === 'spray' ? 'Spray' : tool === 'eraser' ? 'Eraser' : tool === 'blur' ? 'Blur' : tool === 'jumble' ? 'Jumble' : 'Pencil';
     state.history.snapshot(doc, label);
     const cel = E.ensureFullCel(doc, layer.id, state.frame);
+    const sel = state.selection;
     const s = {
       type: 'freehand', tool: tool, color: color, cel: cel, layerId: layer.id, frame: state.frame,
-      lastX: sp.x, lastY: sp.y, moved: false, pp: null, base: null
+      lastX: sp.x, lastY: sp.y, moved: false, pp: null, base: null, selMask: null
     };
     if (tool === 'pencil' && state.pixelPerfect && state.brush.size === 1 && state.brush.shape === 'circle') {
       s.pp = [];
       s.base = new Uint8ClampedArray(cel.data);
     }
+    if (sel) {
+      s.selMask = sel.mask;
+      if (!s.base) s.base = new Uint8ClampedArray(cel.data);
+    }
     freehandPoint(s, sp.x, sp.y, true);
+    restoreMaskedRegion(s, sp.x, sp.y, sp.x, sp.y);
     return s;
   }
 
@@ -1092,8 +1122,11 @@
       const l = s.pp[s.pp.length - 1];
       if (l[0] === x && l[1] === y) return;
     }
+    const px = (s.pp && s.pp.length) ? s.pp[s.pp.length - 1][0] : s.lastX;
+    const py = (s.pp && s.pp.length) ? s.pp[s.pp.length - 1][1] : s.lastY;
     freehandPoint(s, x, y, false);
     if (!(s.tool === 'pencil' && s.pp)) { s.lastX = x; s.lastY = y; }
+    restoreMaskedRegion(s, px, py, x, y);
   }
 
   /* ------------------------------ Shape tools ------------------------------ */
@@ -1135,6 +1168,15 @@
     if (s.tool === 'line') E.drawLine(pv, s.startX, s.startY, ex, ey, s.color, size, shape, false);
     else if (isRect) E.drawRect(pv, s.startX, s.startY, ex, ey, s.color, size, shape, false, fill);
     else E.drawEllipse(pv, s.startX, s.startY, ex, ey, s.color, size, shape, false, fill);
+    const sel = state.selection;
+    if (sel) {
+      const mask = sel.mask, d = pv.data;
+      for (let i = 0; i < mask.length; i++) {
+        if (!mask[i]) continue;
+        const o = i * 4;
+        d[o] = 0; d[o + 1] = 0; d[o + 2] = 0; d[o + 3] = 0;
+      }
+    }
   }
 
   function beginGradient(sp, color) {
@@ -1158,8 +1200,10 @@
     s.cel.data.set(s.base);
     const radial = state.opts.gradientType === 'radial';
     const maxR = Math.sqrt(len2) || 1;
+    const selMask = state.selection ? state.selection.mask : null;
     for (let py = 0; py < H; py++) {
       for (let px = 0; px < W; px++) {
+        if (selMask && selMask[py * W + px]) continue;
         const vx = px - s.startX, vy = py - s.startY;
         let t;
         if (len2 === 0) t = 0;
@@ -1187,7 +1231,7 @@
     if (before) {
       const mask = sel.mask;
       for (let i = 0; i < mask.length; i++) {
-        if (mask[i]) continue;
+        if (!mask[i]) continue;
         const o = i * 4;
         full.data[o] = before[o]; full.data[o + 1] = before[o + 1]; full.data[o + 2] = before[o + 2]; full.data[o + 3] = before[o + 3];
       }
@@ -1325,7 +1369,7 @@
     if (!layer) return null;
     const W = doc.width, H = doc.height;
     const existing = E.getCel(doc, layer.id, state.frame);
-    if (!existing) return null;
+    if (!existing && !state.selection) return null;
     state.history.snapshot(doc, 'Move');
     const full = E.ensureFullCel(doc, layer.id, state.frame);
     const sel = state.selection;
@@ -1515,6 +1559,17 @@
 
     const color = isRight ? state.bg : state.fg;
     let s = null;
+    const moveInsideTools = ['pencil', 'eraser', 'spray', 'blur', 'jumble', 'paint_bucket', 'gradient', 'line', 'rectangle', 'rectangle_filled', 'ellipse', 'ellipse_filled'];
+    if (selectionContains(sp.x, sp.y) && moveInsideTools.indexOf(state.tool) >= 0) {
+      const ms = beginMove(sp);
+      if (ms) {
+        state.stroke = ms;
+        try { view.setPointerCapture(ev.pointerId); } catch (e) {}
+        refreshCursor();
+        requestRender();
+        return;
+      }
+    }
     switch (state.tool) {
       case 'pencil': case 'eraser': case 'spray': case 'blur': case 'jumble':
         s = beginFreehand(state.tool, sp, color); break;
