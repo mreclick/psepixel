@@ -79,14 +79,26 @@
     jumble: { name: 'Jumble', key: '', icon: 'tool_jumble', hint: 'Drag to randomly shuffle pixels inside the brush.' }
   };
 
-  // Toolbar layout (drawing tools, selection tools, shape tools).
-  const TOOLBAR_LAYOUT = [
-    'rectangular_marquee', 'elliptical_marquee', 'lasso', 'magic_wand',
-    'move', 'eyedropper', 'zoom', 'hand',
-    'pencil', 'spray', 'eraser', 'paint_bucket',
-    'gradient', 'line', 'rectangle', 'ellipse',
-    'blur', 'jumble'
+  // Compact toolbar: one button per tool group; extra tools open in a flyout to the left.
+  const TOOL_GROUPS = [
+    { name: 'marquee', tools: ['rectangular_marquee', 'elliptical_marquee'] },
+    { name: 'select', tools: ['lasso', 'magic_wand'] },
+    { name: 'move', tools: ['move', 'hand'] },
+    { name: 'pick', tools: ['eyedropper', 'zoom'] },
+    { name: 'pencil', tools: ['pencil', 'spray'] },
+    { name: 'eraser', tools: ['eraser'] },
+    { name: 'fill', tools: ['paint_bucket', 'gradient'] },
+    { name: 'shapes', tools: ['line', 'rectangle', 'ellipse'] },
+    { name: 'effects', tools: ['blur', 'jumble'] }
   ];
+  const groupCurrent = {};
+  TOOL_GROUPS.forEach(function (g) { groupCurrent[g.name] = g.tools[0]; });
+  function groupOfTool(id) {
+    for (let i = 0; i < TOOL_GROUPS.length; i++) {
+      if (TOOL_GROUPS[i].tools.indexOf(id) >= 0) return TOOL_GROUPS[i];
+    }
+    return null;
+  }
   const TOOL_KEYS = {};
   for (const id in TOOLS) if (TOOLS[id].key) TOOL_KEYS[TOOLS[id].key] = id;
 
@@ -333,7 +345,7 @@
         } else {
           btn.classList.remove('signed-in');
           if (label) label.textContent = 'Sign in with GitHub';
-          if (note) note.textContent = 'Guest · saved in this browser only';
+          if (note) note.textContent = 'Guest · sign in to save to your account';
         }
       }
       updateHomeAuthUI();
@@ -343,7 +355,7 @@
       const headers = Object.assign({
         'Accept': 'application/vnd.github+json',
         'Authorization': 'Bearer ' + (Auth.token || '')
-      }, opts.headers || {});
+      }, opts.body != null ? { 'Content-Type': 'application/json' } : {}, opts.headers || {});
       const res = await fetch('https://api.github.com' + path, {
         method: opts.method || 'GET',
         headers: headers,
@@ -367,8 +379,8 @@
             '<p>To enable it, create a GitHub OAuth App, deploy a small OAuth proxy that exchanges the code for ' +
             'a token, and fill in <code>js/config.js</code> (<code>githubClientId</code> and <code>oauthProxyUrl</code>). ' +
             'Step-by-step instructions are in the README section <b>GitHub sign-in</b>.</p>' +
-            '<p>Meanwhile your tabs and sprites are <b>autosaved in this browser</b> and survive page reloads. ' +
-            'Use <code>File → Save Sprite File</code> to keep a copy as a file.</p>',
+            '<p>Meanwhile you can work in <b>guest mode</b> — use <code>File → Save Sprite File</code> ' +
+            'to keep a copy as a file on your computer.</p>',
           buttons: [{ label: 'OK', primary: true }]
         });
         return;
@@ -655,12 +667,11 @@
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(ox + 3, oy + 3, sw, sh);
 
-    // checkerboard (transparent background)
+    // checkerboard (transparent background) — fixed to the screen, does not scale or pan
     ctx.save();
     ctx.beginPath(); ctx.rect(ox, oy, sw, sh); ctx.clip();
-    ctx.translate(ox, oy);
     ctx.fillStyle = ctx.createPattern(checkerPattern, 'repeat');
-    ctx.fillRect(0, 0, sw, sh);
+    ctx.fillRect(ox, oy, sw, sh);
     ctx.restore();
 
     // onion skin (ghost frames)
@@ -761,9 +772,8 @@
     const dw = W * k, dh = H * k, dx = Math.round((cw - dw) / 2), dy = Math.round((ch - dh) / 2);
     pctx.save();
     pctx.beginPath(); pctx.rect(dx, dy, dw, dh); pctx.clip();
-    pctx.translate(dx, dy);
     pctx.fillStyle = pctx.createPattern(checkerPattern, 'repeat');
-    pctx.fillRect(0, 0, dw, dh);
+    pctx.fillRect(dx, dy, dw, dh);
     pctx.restore();
     putBuf(tmpCanvas, getComposite(df));
     pctx.drawImage(tmpCanvas, dx, dy, dw, dh);
@@ -1791,29 +1801,122 @@
 
   /* ------------------------------ Toolbar & context bar ------------------------------ */
 
+  function applyToolBtnIcon(btn, toolId) {
+    const t = TOOLS[toolId];
+    if (!t) return;
+    const ico = btn.querySelector('.tool-ico');
+    const s = SKIN[t.icon];
+    if (ico && s) ico.style.backgroundPosition = (-s[0]) + 'px ' + (-s[1]) + 'px';
+    btn.title = t.name + (t.key ? ' (' + t.key.toUpperCase() + ')' : '') +
+      (btn.dataset.multi === '1' ? ' — click for more tools' : '');
+  }
+
+  function closeToolFlyout() {
+    const f = $('tool-flyout');
+    if (f) f.remove();
+    document.querySelectorAll('.tool-group-btn.open').forEach(function (b) { b.classList.remove('open'); });
+  }
+
+  function showToolFlyout(group, btn) {
+    const existing = $('tool-flyout');
+    if (existing) {
+      if (existing.dataset.group === group.name) { closeToolFlyout(); return; }
+      closeToolFlyout();
+    }
+    const fly = document.createElement('div');
+    fly.id = 'tool-flyout';
+    fly.className = 'tool-flyout';
+    fly.dataset.group = group.name;
+    group.tools.forEach(function (id) {
+      const t = TOOLS[id];
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'tool-flyout-item' + (state.tool === id ? ' active' : '');
+      const ico = document.createElement('span');
+      ico.className = 'tool-ico';
+      const s = SKIN[t.icon];
+      if (s) ico.style.backgroundPosition = (-s[0]) + 'px ' + (-s[1]) + 'px';
+      const label = document.createElement('span');
+      label.textContent = t.name + (t.key ? '  (' + t.key.toUpperCase() + ')' : '');
+      item.appendChild(ico);
+      item.appendChild(label);
+      item.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        groupCurrent[group.name] = id;
+        closeToolFlyout();
+        setTool(id);
+      });
+      fly.appendChild(item);
+    });
+    document.body.appendChild(fly);
+    const br = btn.getBoundingClientRect();
+    fly.style.visibility = 'hidden';
+    fly.style.left = '0px'; fly.style.top = '0px';
+    const fw = fly.offsetWidth, fh = fly.offsetHeight;
+    fly.style.left = Math.max(4, br.left - fw - 4) + 'px';
+    fly.style.top = Math.min(Math.max(4, br.top), window.innerHeight - fh - 4) + 'px';
+    fly.style.visibility = 'visible';
+    btn.classList.add('open');
+  }
+
   function initToolbar() {
     const tb = $('toolbar');
     tb.innerHTML = '';
-    TOOLBAR_LAYOUT.forEach(function (id) {
-      const t = TOOLS[id];
+    TOOL_GROUPS.forEach(function (group) {
       const b = document.createElement('button');
-      b.className = 'tool-btn';
-      b.dataset.tool = id;
-      b.title = t.name + (t.key ? ' (' + t.key.toUpperCase() + ')' : '');
-      const s = SKIN[t.icon];
+      b.type = 'button';
+      b.className = 'tool-btn tool-group-btn';
+      b.dataset.group = group.name;
+      b.dataset.multi = group.tools.length > 1 ? '1' : '0';
       const ico = document.createElement('span');
       ico.className = 'tool-ico';
-      ico.style.backgroundPosition = (-s[0]) + 'px ' + (-s[1]) + 'px';
       b.appendChild(ico);
-      b.addEventListener('click', function () { setTool(id); });
+      if (group.tools.length > 1) {
+        const tri = document.createElement('span');
+        tri.className = 'tool-tri';
+        b.appendChild(tri);
+      }
+      applyToolBtnIcon(b, groupCurrent[group.name]);
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (group.tools.length === 1) { groupCurrent[group.name] = group.tools[0]; setTool(group.tools[0]); return; }
+        const f = $('tool-flyout');
+        if (f && f.dataset.group === group.name) { closeToolFlyout(); return; }
+        showToolFlyout(group, b);
+      });
+      b.addEventListener('contextmenu', function (ev) {
+        ev.preventDefault();
+        if (group.tools.length === 1) { groupCurrent[group.name] = group.tools[0]; setTool(group.tools[0]); }
+        else showToolFlyout(group, b);
+      });
       tb.appendChild(b);
     });
+    document.addEventListener('mousedown', function (ev) {
+      if (ev.target && ev.target.closest && (ev.target.closest('#tool-flyout') || ev.target.closest('.tool-group-btn'))) return;
+      closeToolFlyout();
+    });
+    window.addEventListener('resize', closeToolFlyout);
     syncToolButtons();
   }
+
   function syncToolButtons() {
+    const g = groupOfTool(state.tool);
+    if (g) groupCurrent[g.name] = state.tool;
     document.querySelectorAll('.tool-btn').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.tool === state.tool);
+      const group = TOOL_GROUPS.find(function (x) { return x.name === b.dataset.group; });
+      if (!group) return;
+      applyToolBtnIcon(b, groupCurrent[group.name]);
+      b.classList.toggle('active', group.tools.indexOf(state.tool) >= 0);
     });
+    const fly = $('tool-flyout');
+    if (fly) {
+      const group = TOOL_GROUPS.find(function (x) { return x.name === fly.dataset.group; });
+      if (group) {
+        fly.querySelectorAll('.tool-flyout-item').forEach(function (item, idx) {
+          item.classList.toggle('active', group.tools[idx] === state.tool);
+        });
+      }
+    }
   }
   function setTool(id) {
     if (!TOOLS[id] || state.stroke) return;
@@ -2942,7 +3045,7 @@
       '<p><b>Pseprite</b> is an independently written pixel-art editor that runs entirely in your browser — no installation, no external libraries and no network requests.</p>' +
       '<p>It opens, edits and saves images — PNG, GIF, JPG, WebP, BMP and more — and can also open and save layered sprite files. It keeps layers, frames, palettes and blend modes, and exports PNG, sprite sheets (PNG + JSON) and animated GIFs.</p>' +
       '<p>All application code is written from scratch in JavaScript: the drawing engine, the file-format reader/writer and the interface. The bundled dark theme skin is used under CC-BY-4.0 and the community palettes keep their authors\' credits — see the README for details.</p>' +
-      '<p><b>Autosave:</b> your open tabs and sprites are autosaved in this browser and restored after a reload. Use <code>File → Save Sprite File</code> (Ctrl+S) to keep a copy as a file, and sign in with GitHub to save sprites to your account.</p>' +
+      '<p><b>Saving:</b> use <code>File → Save Sprite File</code> (Ctrl+S) to keep a copy as a file, and sign in with GitHub to save sprites to your account.</p>' +
       '<p class="dim">Pseprite is an independent, self-written project.</p>';
     openModal({
       title: 'About Pseprite', body: body, width: 520,
@@ -3054,6 +3157,7 @@
   }
 
   function applyLayoutMode() {
+    if (typeof closeToolFlyout === 'function') closeToolFlyout();
     const home = activeTab < 0 || !doc;
     const app = $('app');
     if (app) app.classList.toggle('home-active', home);
@@ -3194,64 +3298,8 @@
     scheduleAutosave();
   }
 
-  /* ---------------------- Local session autosave (survives reload) ---------------------- */
-
-  let autosaveTimer = 0;
-  let autosaveBusy = false;
-
-  function scheduleAutosave() {
-    if (autosaveTimer) clearTimeout(autosaveTimer);
-    autosaveTimer = setTimeout(function () { autosaveTimer = 0; saveSession(); }, 350);
-  }
-
-  async function saveSession() {
-    if (autosaveBusy) { scheduleAutosave(); return; }
-    autosaveBusy = true;
-    try {
-      snapshotActiveTab();
-      const items = [];
-      for (let i = 0; i < openTabs.length; i++) {
-        const t = openTabs[i];
-        try {
-          const bytes = await Ase.serialize(t.doc);
-          items.push({ name: t.doc.name, dirty: !!t.dirty, data: u8ToB64(bytes) });
-        } catch (err) {
-          console.warn('autosave: could not serialize', t.doc.name, err);
-        }
-      }
-      const session = { v: 1, active: activeTab, tabs: items, savedAt: Date.now() };
-      localStorage.setItem('pseprite.session.v1', JSON.stringify(session));
-    } catch (err) {
-      console.warn('autosave failed', err);
-    }
-    autosaveBusy = false;
-  }
-
-  async function restoreSession() {
-    let data = null;
-    try { data = JSON.parse(localStorage.getItem('pseprite.session.v1') || 'null'); } catch (e) { data = null; }
-    if (!data || !Array.isArray(data.tabs) || !data.tabs.length) return false;
-    let count = 0;
-    for (let i = 0; i < data.tabs.length; i++) {
-      const item = data.tabs[i];
-      try {
-        const bytes = b64ToU8(item.data);
-        const res = await Ase.parse(bytes.buffer);
-        if (res && res.doc && res.doc.width && res.doc.height) {
-          normalizeDoc(res.doc, null);
-          res.doc.name = item.name || res.doc.name || 'Sprite';
-          openTabs.push(makeTab(res.doc, { dirty: !!item.dirty }));
-          count++;
-        }
-      } catch (err) {
-        console.warn('restore: could not parse saved tab', err);
-      }
-    }
-    if (!count) return false;
-    const idx = clamp((data.active | 0), 0, openTabs.length - 1);
-    loadTabIntoState(idx);
-    return true;
-  }
+  /* Tabs are session-only: a fresh visit always starts on a clean Home tab. */
+  function scheduleAutosave() { /* intentionally disabled */ }
 
   function updateAuthUIOnly() {
     if (typeof Auth !== 'undefined' && Auth.updateUI) Auth.updateUI();
@@ -3260,6 +3308,7 @@
   function renderHome() {
     if (activeTab >= 0 && doc) return;
     syncHomeUI();
+    if (Auth.isLoggedIn()) refreshHomeSaved();
   }
 
   function syncHomeUI() {
@@ -3558,37 +3607,54 @@
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable;
   }
 
+  function eventKey(ev) {
+    const code = ev.code || '';
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    if (/^Numpad[0-9]$/.test(code)) return code.slice(6);
+    const map = {
+      'Minus': '-', 'Equal': '=', 'BracketLeft': '[', 'BracketRight': ']',
+      'Comma': ',', 'Period': '.', 'Slash': '/', 'Backslash': '\\', 'Semicolon': ';', 'Quote': "'",
+      'NumpadAdd': '+', 'NumpadSubtract': '-', 'NumpadMultiply': '*', 'NumpadDivide': '/', 'NumpadDecimal': '.',
+      'Space': ' ', 'Enter': 'enter', 'NumpadEnter': 'enter', 'Escape': 'Escape', 'Tab': 'Tab',
+      'Delete': 'delete', 'Backspace': 'backspace',
+      'ArrowLeft': 'arrowleft', 'ArrowRight': 'arrowright', 'ArrowUp': 'arrowup', 'ArrowDown': 'arrowdown',
+      'F1': 'F1'
+    };
+    if (map[code]) return map[code];
+    const key = ev.key || '';
+    return key.length === 1 ? key.toLowerCase() : key;
+  }
+
   function onKeyDown(ev) {
     if (modalStack.length) {
       if (ev.key === 'Escape') { ev.preventDefault(); modalStack[modalStack.length - 1].close(); }
       return;
     }
+    const lower = eventKey(ev);
     if (!doc) {
       const ctrlKey = ev.ctrlKey || ev.metaKey;
-      const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
-      if (ctrlKey && k === 'n') { ev.preventDefault(); newSpriteDialog(); return; }
-      if (ctrlKey && k === 'o') { ev.preventDefault(); if ($('file-open')) $('file-open').click(); return; }
-      if (ev.key === 'F1') { ev.preventDefault(); shortcutsDialog(); return; }
+      if (ctrlKey && lower === 'n') { ev.preventDefault(); newSpriteDialog(); return; }
+      if (ctrlKey && lower === 'o') { ev.preventDefault(); if ($('file-open')) $('file-open').click(); return; }
+      if (lower === 'F1') { ev.preventDefault(); shortcutsDialog(); return; }
       return;
     }
     if (isTypingTarget(ev.target)) return;
-    const key = ev.key;
-    const lower = key.length === 1 ? key.toLowerCase() : key;
     const ctrl = ev.ctrlKey || ev.metaKey, shift = ev.shiftKey, alt = ev.altKey;
 
-    if (key === ' ') {
+    if (lower === ' ') {
       if (!keys.has(' ')) { keys.add(' '); refreshCursor(); requestRender(); }
       ev.preventDefault();
       return;
     }
-    if (key === 'Escape') {
+    if (lower === 'Escape') {
       ev.preventDefault();
       if (state.stroke) cancelStroke();
       else if (state.selection) deselect();
       return;
     }
-    if (key === 'F1') { ev.preventDefault(); shortcutsDialog(); return; }
-    if (key === 'Tab') { ev.preventDefault(); toggleTimeline(); return; }
+    if (lower === 'F1') { ev.preventDefault(); shortcutsDialog(); return; }
+    if (lower === 'Tab') { ev.preventDefault(); toggleTimeline(); return; }
 
     if (ctrl) {
       if (alt && lower === 'n') { ev.preventDefault(); frameNew(true); return; }
@@ -3700,10 +3766,7 @@
       const files = ev.dataTransfer.files;
       if (files && files.length) openFileObject(files[0]);
     });
-    window.addEventListener('pagehide', function () { saveSession(); });
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'hidden') saveSession();
-    });
+    /* no local session persistence: every visit starts fresh on Home */
   }
 
   function measureViewport() {
@@ -3755,25 +3818,15 @@
     state.bg = [255, 255, 255, 255];
     state.activeSlot = 'fg';
 
-    let restored = false;
-    try { restored = await restoreSession(); } catch (e) { console.warn('restore failed', e); }
-    if (restored) {
-      applyLayoutMode();
-      renderTabs();
-      refreshAll();
-      updateTimelineButtons();
-      measureViewport();
-      fitView();
-      updateTitle();
-    } else {
-      activeTab = -1;
-      doc = null;
-      state.history = new E.History(60);
-      applyLayoutMode();
-      renderTabs();
-      updateTitle();
-      renderHome();
-    }
+    try { localStorage.removeItem('pseprite.session.v1'); } catch (e) {}
+    activeTab = -1;
+    doc = null;
+    openTabs.length = 0;
+    state.history = new E.History(60);
+    applyLayoutMode();
+    renderTabs();
+    updateTitle();
+    renderHome();
     setInterval(function () {
       if (!state.selection) return;
       state.ants = (state.ants + 1) % 8;

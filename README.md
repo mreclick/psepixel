@@ -6,7 +6,7 @@ Pseprite is an independently written pixel-art editor that runs entirely in your
 
 ## About
 
-A lightweight pixel-art editor for drawing, animating and exporting sprites. It supports layers, frames, palettes, common image formats (PNG, GIF, JPG, WebP, BMP) and saving/opening layered sprite files. Tabs and sprites are autosaved in your browser; signing in with GitHub lets you keep saved sprites in your GitHub account.
+A lightweight pixel-art editor for drawing, animating and exporting sprites. It supports layers, frames, palettes, common image formats (PNG, GIF, JPG, WebP, BMP) and saving/opening layered sprite files. Sign in with GitHub to save sprites to your account and open them anywhere.
 
 ## Run locally
 
