@@ -35,7 +35,7 @@
   }
 
   /* ------------------------------------------------------------------ *
-   *  Blend modes (W3C compositing formulas, matching Aseprite's list)
+   *  Blend modes (W3C compositing formulas for common pixel-art modes)
    * ------------------------------------------------------------------ */
 
   const BLEND_MODES = [

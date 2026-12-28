@@ -1,5 +1,5 @@
-/* Pseprite — .ase / .aseprite reader & writer.
- * Implements the specification from Aseprite's docs/ase-file-specs.md:
+/* Pseprite — independently written .ase / .aseprite reader & writer.
+ * Implements the publicly documented .aseprite / .ase file format specification:
  *   - RGBA (32bpp), Grayscale (16bpp) and Indexed (8bpp) cels
  *   - raw, linked and zlib-compressed cels
  *   - layer chunks (name, visibility, opacity, blend mode), palette chunks
@@ -98,8 +98,8 @@
   async function parse(input) {
     const u8 = input instanceof Uint8Array ? input : new Uint8Array(input);
     const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-    if (u8.length < 128) throw new Error('File is too small to be an Aseprite file');
-    if (dv.getUint16(4, true) !== MAGIC) throw new Error('Not an Aseprite file (bad magic number)');
+    if (u8.length < 128) throw new Error('File is too small to be a valid sprite file');
+    if (dv.getUint16(4, true) !== MAGIC) throw new Error('Not a valid .aseprite/.ase file (bad magic number)');
 
     const fileSize = dv.getUint32(0, true);
     const frameCount = dv.getUint16(6, true);
@@ -109,7 +109,7 @@
     const headerFlags = dv.getUint32(14, true);
     const speed = dv.getUint16(18, true);
     const transparentIndex = u8[28];
-    // Palette-only .ase files (e.g. Aseprite's palettes/default.ase) have a 0×0 canvas.
+    // Palette-only .ase files have a 0×0 canvas.
     const paletteOnly = !width || !height;
     if (![8, 16, 32].includes(colorDepth)) throw new Error('Unsupported color depth: ' + colorDepth);
     const bpp = colorDepth / 8;

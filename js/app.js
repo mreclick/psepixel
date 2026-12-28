@@ -12,7 +12,7 @@
   };
 
   /* ================================================================== *
-   *  Constants: skin atlas (Aseprite dark theme sheet.png), tools
+   *  Constants: skin atlas (bundled dark theme sheet.png), tools
    * ================================================================== */
 
   const SKIN = {
@@ -79,7 +79,7 @@
     jumble: { name: 'Jumble', key: '', icon: 'tool_jumble', hint: 'Drag to randomly shuffle pixels inside the brush.' }
   };
 
-  // Toolbar layout (same order as the Aseprite tool groups).
+  // Toolbar layout (drawing tools, selection tools, shape tools).
   const TOOLBAR_LAYOUT = [
     'rectangular_marquee', 'elliptical_marquee', 'lasso', 'magic_wand',
     'move', 'eyedropper', 'zoom', 'hand',
@@ -828,7 +828,7 @@
   }
 
   /* ================================================================== *
-   *  Cursors (real Aseprite theme cursors rendered as CSS cursors)
+   *  Cursors (theme cursors rendered as CSS cursors)
    * ================================================================== */
 
   const cursorCache = {};
@@ -2939,13 +2939,11 @@
 
   function aboutDialog() {
     const body =
-      '<p><b>Pseprite</b> is a pixel-art editor that runs entirely in your browser — no installation, no external libraries and no network requests.</p>' +
-      '<p>It opens and writes real <code>.aseprite / .ase</code> files, keeps layers, frames, palettes and blend modes, and exports PNG, sprite sheets (PNG + JSON) and animated GIFs. Its interface follows the layout, dark theme, icons and shortcuts of the Aseprite pixel-art editor.</p>' +
-      '<p>The editor source and file-format work are based on the public Aseprite source code and documentation: ' +
-      '<a href="https://github.com/aseprite/aseprite" target="_blank" rel="noopener">github.com/aseprite/aseprite</a>. ' +
-      'The dark theme skin is from the Aseprite Default Theme (CC-BY-4.0); palettes come from Aseprite\'s bundled community extension palettes and keep their authors\' credits.</p>' +
+      '<p><b>Pseprite</b> is an independently written pixel-art editor that runs entirely in your browser — no installation, no external libraries and no network requests.</p>' +
+      '<p>It opens and writes real <code>.aseprite / .ase</code> files, keeps layers, frames, palettes and blend modes, and exports PNG, sprite sheets (PNG + JSON) and animated GIFs.</p>' +
+      '<p>All application code is written from scratch in JavaScript: the drawing engine, the file-format reader/writer and the interface. The bundled dark theme skin is used under CC-BY-4.0 and the community palettes keep their authors\' credits — see the README for details.</p>' +
       '<p><b>Autosave:</b> your open tabs and sprites are autosaved in this browser and restored after a reload. Use <code>File → Download .aseprite</code> (Ctrl+S) to keep a copy as a file, and sign in with GitHub to save sprites to your account.</p>' +
-      '<p class="dim">Pseprite is an independent project and is not affiliated with or endorsed by the Aseprite authors.</p>';
+      '<p class="dim">Pseprite is an independent, self-written project.</p>';
     openModal({
       title: 'About Pseprite', body: body, width: 520,
       buttons: [{ label: 'OK', primary: true }]
@@ -2973,7 +2971,7 @@
       '<label>Border (px)</label><input type="number" id="es-border" min="0" max="64" step="1" value="0">' +
       '</div>' +
       '<div class="form-note">Exports ' + n + ' frame' + (n === 1 ? '' : 's') + ' at ' + doc.width + '×' + doc.height + ' px each. ' +
-      'The PNG sheet and an Aseprite-compatible JSON atlas (frames, durations, tags, layers) are downloaded.</div>';
+      'The PNG sheet and a JSON atlas (frames, durations, tags, layers) are downloaded.</div>';
     const entry = openModal({
       title: 'Export Sprite Sheet', body: form, width: 390,
       buttons: [

@@ -242,7 +242,7 @@ function px(buf, x, y) {
     assert.deepStrictEqual(res.palette, ['#ff0000', '#00ff00', '#0000ff']);
   });
 
-  await test('real palette .ase from Aseprite install parses', async () => {
+  await test('real palette .ase from local install parses', async () => {
     const p = 'C:\\Users\\mihol\\AppData\\Roaming\\Aseprite\\palettes\\default.ase';
     if (!fs.existsSync(p)) return; // optional on other machines
     const res = await Ase.parse(fs.readFileSync(p));
@@ -251,7 +251,7 @@ function px(buf, x, y) {
 
   console.log('\nGIF encoder');
 
-  await test('GIF89a structure and roundtrip through Aseprite (when installed)', async () => {
+  await test('GIF89a structure and roundtrip through local viewer (when installed)', async () => {
     const W = 4, H = 4;
     const f1 = new Uint8ClampedArray(W * H * 4);
     const f2 = new Uint8ClampedArray(W * H * 4);
