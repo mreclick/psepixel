@@ -1,16 +1,16 @@
-/* Pseprite — independently written pixel-art editor for the browser.
+/* Psepixel — independently written pixel-art editor for the browser.
  * Colors and skin parts come from the bundled dark theme (theme.xml / sheet.png,
  * CC-BY-4.0, see assets/theme/LICENSE.txt).
  * Pixel UI font: Silkscreen (SIL Open Font License 1.1, see assets/fonts/OFL.txt). */
 @font-face {
-  font-family: "Pseprite Pixel";
+  font-family: "Psepixel Pixel";
   src: url(../assets/fonts/silkscreen-400.woff2) format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Pseprite Pixel";
+  font-family: "Psepixel Pixel";
   src: url(../assets/fonts/silkscreen-700.woff2) format("woff2");
   font-weight: 700;
   font-style: normal;
@@ -35,8 +35,8 @@
   --blue: #6e9adb;
   --danger: #d95757;
   --ok: #7bc46a;
-  --font: "Pseprite Pixel", Tahoma, "Segoe UI", Verdana, sans-serif;
-  --mono: "Pseprite Pixel", Consolas, "Courier New", monospace;
+  --font: "Psepixel Pixel", Tahoma, "Segoe UI", Verdana, sans-serif;
+  --mono: "Psepixel Pixel", Consolas, "Courier New", monospace;
 }
 
 * { box-sizing: border-box; }

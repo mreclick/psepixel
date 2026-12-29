@@ -1,4 +1,4 @@
-/* Node test-suite for the Pseprite engine, .aseparser/writer and GIF encoder.
+/* Node test-suite for the Psepixel engine, .aseparser/writer and GIF encoder.
  * Run with:  node tests/ase.test.js   (from the project root) */
 'use strict';
 
@@ -264,8 +264,8 @@ function px(buf, x, y) {
     assert.strictEqual(gif.read ? 0 : gif[6] | (gif[7] << 8), W);
     assert.strictEqual(gif[8] | (gif[9] << 8), H);
     assert.strictEqual(gif[gif.length - 1], 0x3B);
-    const tmp = path.join(os.tmpdir(), 'pseprite-test-' + process.pid + '.gif');
-    const outPng = path.join(os.tmpdir(), 'pseprite-test-' + process.pid + '.png');
+    const tmp = path.join(os.tmpdir(), 'psepixel-test-' + process.pid + '.gif');
+    const outPng = path.join(os.tmpdir(), 'psepixel-test-' + process.pid + '.png');
     fs.writeFileSync(tmp, gif);
 
     const aseprite = 'C:\\Program Files\\Aseprite\\Aseprite.exe';

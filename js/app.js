@@ -1,4 +1,4 @@
-/* Pseprite — browser pixel-art editor (UI controller, canvas rendering, tools, timeline, dialogs).
+/* Psepixel — browser pixel-art editor (UI controller, canvas rendering, tools, timeline, dialogs).
  * Depends on: palettes.js (window.PALETTES), engine.js (Engine), ase.js (AseFormat), gif.js (GifEncoder).
  * Classic script (no ES modules) so the app also works when index.html is opened via file://. */
 (function () {
@@ -148,7 +148,7 @@
     viewW: 0, viewH: 0
   };
 
-  const SETTINGS_KEY = 'pseprite.settings.v1';
+  const SETTINGS_KEY = 'psepixel.settings.v1';
   function loadSettings() {
     try {
       const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
@@ -380,11 +380,11 @@
    *  Account (GitHub sign-in placeholder — enabled when published)
    * ================================================================== */
 
-  const GH_TOKEN_KEY = 'pseprite.gh.token';
-  const GH_STATE_KEY = 'pseprite.gh.state';
-  const GH_GIST_DESC = 'Pseprite sprites';
+  const GH_TOKEN_KEY = 'psepixel.gh.token';
+  const GH_STATE_KEY = 'psepixel.gh.state';
+  const GH_GIST_DESC = 'Psepixel sprites';
 
-  function ghConfig() { return window.PSEPRITE_CONFIG || {}; }
+  function ghConfig() { return window.PSEPIXEL_CONFIG || {}; }
 
   const Auth = {
     token: null,
@@ -525,7 +525,7 @@
         let data = {};
         if (gist) {
           const full = await Auth.api('/gists/' + gist.id);
-          const f = full && full.files ? full.files['pseprite-sprites.json'] : null;
+          const f = full && full.files ? full.files['psepixel-sprites.json'] : null;
           if (f && !f.truncated && f.content) { try { data = JSON.parse(f.content) || {}; } catch (e) { data = {}; } }
           else if (f && f.truncated && f.raw_url) {
             const raw = await fetch(f.raw_url, { headers: { 'Authorization': 'Bearer ' + Auth.token } });
@@ -535,10 +535,10 @@
         data[doc.name] = b64;
         const body = JSON.stringify({
           description: GH_GIST_DESC, public: false,
-          files: { 'pseprite-sprites.json': { content: JSON.stringify(data) } }
+          files: { 'psepixel-sprites.json': { content: JSON.stringify(data) } }
         });
         if (gist) {
-          await Auth.api('/gists/' + gist.id, { method: 'PATCH', body: JSON.stringify({ files: { 'pseprite-sprites.json': { content: JSON.stringify(data) } } }) });
+          await Auth.api('/gists/' + gist.id, { method: 'PATCH', body: JSON.stringify({ files: { 'psepixel-sprites.json': { content: JSON.stringify(data) } } }) });
         } else {
           await Auth.api('/gists', { method: 'POST', body: body });
         }
@@ -561,7 +561,7 @@
     const gist = (list || []).find(function (g) { return g.description === GH_GIST_DESC; });
     if (!gist) return {};
     const full = await Auth.api('/gists/' + gist.id);
-    const f = full && full.files ? full.files['pseprite-sprites.json'] : null;
+    const f = full && full.files ? full.files['psepixel-sprites.json'] : null;
     if (!f) return {};
     if (!f.truncated && f.content) return JSON.parse(f.content) || {};
     if (f.raw_url) {
@@ -630,11 +630,11 @@
 
   function updateTitle() {
     if (!doc) {
-      document.title = 'Pseprite';
+      document.title = 'Psepixel';
       return;
     }
     const name = doc.name || 'Sprite';
-    document.title = (state.dirty ? '• ' : '') + name + ' — Pseprite';
+    document.title = (state.dirty ? '• ' : '') + name + ' — Psepixel';
     const active = document.querySelector('#tabs .doc-tab.active');
     if (active) {
       const n = active.querySelector('.tab-name');
@@ -3126,7 +3126,7 @@
 
   function confirmDiscard() {
     if (!state.dirty) return true;
-    return window.confirm('This sprite has unsaved changes.\n\nPseprite does not keep files between page reloads in guest mode, so unsaved changes will be lost. Continue?');
+    return window.confirm('This sprite has unsaved changes.\n\nPsepixel does not keep files between page reloads in guest mode, so unsaved changes will be lost. Continue?');
   }
 
   function bindEnterToPrimary(entry, form) {
@@ -3505,13 +3505,13 @@
 
   function aboutDialog() {
     const body =
-      '<p><b>Pseprite</b> is an independently written pixel-art editor that runs entirely in your browser — no installation, no external libraries and no network requests.</p>' +
+      '<p><b>Psepixel</b> is an independently written pixel-art editor that runs entirely in your browser — no installation, no external libraries and no network requests.</p>' +
       '<p>It opens, edits and saves images — PNG, GIF, JPG, WebP, BMP and more — and can also open and save layered sprite files. It keeps layers, frames, palettes and blend modes, and exports PNG, sprite sheets (PNG + JSON) and animated GIFs.</p>' +
       '<p>All application code is written from scratch in JavaScript: the drawing engine, the file-format reader/writer and the interface. The bundled dark theme skin is used under CC-BY-4.0 and the community palettes keep their authors\' credits — see the README for details.</p>' +
       '<p><b>Saving:</b> use <code>File → Save Sprite File</code> (Ctrl+S) to keep a copy as a file, and sign in with GitHub to save sprites to your account.</p>' +
-      '<p class="dim">Pseprite is an independent, self-written project.</p>';
+      '<p class="dim">Psepixel is an independent, self-written project.</p>';
     openModal({
-      title: 'About Pseprite', body: body, width: 520,
+      title: 'About Psepixel', body: body, width: 520,
       buttons: [{ label: 'OK', primary: true }]
     });
   }
@@ -3635,7 +3635,7 @@
 
   function updateStatusForHome() {
     const hint = $('status-hint');
-    if (hint) hint.textContent = 'Pseprite — open a file or create a new sprite';
+    if (hint) hint.textContent = 'Psepixel — open a file or create a new sprite';
     const coords = $('status-coords'); if (coords) coords.textContent = '—';
     const size = $('status-size'); if (size) size.textContent = '';
     const zoom = $('status-zoom'); if (zoom) zoom.textContent = '';
@@ -3799,7 +3799,7 @@
     if (typeof Auth !== 'undefined' && Auth.updateUI) Auth.updateUI();
   }
 
-  const LOCAL_SPRITES_KEY = 'pseprite.localSprites.v1';
+  const LOCAL_SPRITES_KEY = 'psepixel.localSprites.v1';
 
   function readLocalSprites() {
     try { return JSON.parse(localStorage.getItem(LOCAL_SPRITES_KEY) || '{}') || {}; } catch (e) { return {}; }
@@ -4118,7 +4118,7 @@
       const json = {
         frames: metaFrames,
         meta: {
-          app: 'Pseprite', version: '1.2.0', image: base + '.png', format: 'RGBA8888',
+          app: 'Psepixel', version: '1.2.0', image: base + '.png', format: 'RGBA8888',
           size: { w: sheetW, h: sheetH }, scale: '1',
           frameTags: (doc.tags || []).map(function (t) {
             return { name: t.name, from: t.from, to: t.to, direction: dirs[t.direction] || 'forward' };
@@ -4411,7 +4411,7 @@
     state.bg = [255, 255, 255, 255];
     state.activeSlot = 'fg';
 
-    try { localStorage.removeItem('pseprite.session.v1'); } catch (e) {}
+    try { localStorage.removeItem('psepixel.session.v1'); } catch (e) {}
     activeTab = -1;
     doc = null;
     openTabs.length = 0;

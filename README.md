@@ -21,7 +21,7 @@ Created by [mreclick](https://github.com/mreclick).
 
 ## License
 
-Pseprite is released under the [MIT License](LICENSE).
+Psepixel is released under the [MIT License](LICENSE).
 
 Bundled third-party assets remain under their own licenses:
 

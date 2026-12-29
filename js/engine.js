@@ -1,4 +1,4 @@
-/* Pseprite — core engine (document model, blending, painting tools, history).
+/* Psepixel — core engine (document model, blending, painting tools, history).
  * Pure JavaScript, no DOM. Works in the browser (window.Engine) and in Node (module.exports). */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();

@@ -1,4 +1,4 @@
-/* Pseprite — animated GIF encoder (GIF89a).
+/* Psepixel — animated GIF encoder (GIF89a).
  * - exact palette when the animation uses <= 255 colors, median-cut quantization otherwise
  * - 1-bit transparency, per-frame delays, infinite looping
  * No dependencies. Browser: window.GifEncoder; Node: module.exports. */

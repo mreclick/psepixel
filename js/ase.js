@@ -1,4 +1,4 @@
-/* Pseprite — independently written .ase / .aseprite reader & writer.
+/* Psepixel — independently written .ase / .aseprite reader & writer.
  * Implements the publicly documented .aseprite / .ase file format specification:
  *   - RGBA (32bpp), Grayscale (16bpp) and Indexed (8bpp) cels
  *   - raw, linked and zlib-compressed cels
