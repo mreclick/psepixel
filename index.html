@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Psepixel</title>
 <link rel="icon" type="image/png" href="assets/icon32.png">
-<link rel="stylesheet" href="css/style.css?v=19">
+<link rel="stylesheet" href="css/style.css?v=20">
 </head>
 <body>
 <div id="app">
@@ -118,6 +118,18 @@
           <button class="mi" data-action="grid-settings"><span>Grid Settings…</span></button>
           <button class="mi" data-action="toggle-onion"><span>Onion Skin</span></button>
           <div class="sep"></div>
+          <div class="submenu">
+            <button class="mi submenu-title" type="button"><span>Theme</span><span class="sub-arrow">›</span></button>
+            <div class="submenu-dropdown">
+              <button class="mi" data-action="theme-grey"><span>Dark (default)</span></button>
+              <button class="mi" data-action="theme-light"><span>Light (default)</span></button>
+              <button class="mi" data-action="theme-cream"><span>Dark Cream</span></button>
+              <button class="mi" data-action="theme-creamLight"><span>Light Cream</span></button>
+              <button class="mi" data-action="theme-teal"><span>Dark Teal</span></button>
+              <button class="mi" data-action="theme-tealLight"><span>Light Teal</span></button>
+            </div>
+          </div>
+          <div class="sep"></div>
           <button class="mi" data-action="toggle-panel-colorbar"><span>Color Bar</span></button>
           <button class="mi" data-action="toggle-panel-palette"><span>Palette</span></button>
           <button class="mi" data-action="toggle-panel-color"><span>Color</span></button>
@@ -180,6 +192,7 @@
           <div class="home-section">
             <div class="home-title">News</div>
             <div class="home-panel home-news">
+              <div class="home-news-item"><b>Psepixel 1.3.0</b><br>New look with custom pixel icons and six switchable themes — pick them in View → Theme or Settings → General.</div>
               <div class="home-news-item"><b>Psepixel 1.2.0</b><br>Pixel-art editor in your browser — opens, edits and saves images: PNG, GIF, JPG, WebP, BMP and more.</div>
               <div class="home-news-item"><b>Tabs</b><br>Open several sprites in tabs and switch between them. Sign in with GitHub to save sprites to your account.</div>
               <div class="home-news-item"><b>About</b><br>Psepixel is an independently written pixel-art editor. Credits are in the README.</div>
@@ -281,11 +294,11 @@
 <input type="file" id="file-open" hidden accept=".ase,.aseprite,.png,.gif,.jpg,.jpeg,.webp,.bmp,.gpl,.hex,.txt">
 <input type="file" id="file-palette" hidden accept=".gpl,.hex,.txt,.ase,.aseprite">
 
-<script src="js/config.js?v=19"></script>
-<script src="js/palettes.js?v=19"></script>
-<script src="js/engine.js?v=19"></script>
-<script src="js/ase.js?v=19"></script>
-<script src="js/gif.js?v=19"></script>
-<script src="js/app.js?v=19"></script>
+<script src="js/config.js?v=20"></script>
+<script src="js/palettes.js?v=20"></script>
+<script src="js/engine.js?v=20"></script>
+<script src="js/ase.js?v=20"></script>
+<script src="js/gif.js?v=20"></script>
+<script src="js/app.js?v=20"></script>
 </body>
 </html>

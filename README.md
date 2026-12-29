@@ -25,5 +25,4 @@ Psepixel is released under the [MIT License](LICENSE).
 
 Bundled third-party assets remain under their own licenses:
 
-- Dark theme skin (`assets/theme/`) — "Aseprite Default Theme", © 2009–2017 David Capello and Ilija Melentijevic, licensed under **CC BY 4.0** (see `assets/theme/LICENSE.txt`).
 - UI pixel font Silkscreen — © Jason Kottke, licensed under the **SIL Open Font License 1.1** (see `assets/fonts/OFL.txt`).

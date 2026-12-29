@@ -12,7 +12,7 @@
   };
 
   /* ================================================================== *
-   *  Constants: skin atlas (bundled dark theme sheet.png), tools
+   *  Constants: original pixel icon atlas (assets/skin/icons.png), tools
    * ================================================================== */
 
   const SKIN = {
@@ -41,7 +41,7 @@
     const s = SKIN[name];
     if (!s) return;
     const k = scale || 1;
-    el.style.backgroundImage = 'url(assets/theme/sheet.png)';
+    el.style.backgroundImage = 'url(assets/skin/icons.png)';
     el.style.backgroundRepeat = 'no-repeat';
     el.style.backgroundSize = (304 * k) + 'px ' + (304 * k) + 'px';
     el.style.backgroundPosition = (-s[0] * k) + 'px ' + (-s[1] * k) + 'px';
@@ -133,7 +133,7 @@
     frame: 0,
     cam: { zoom: 8, ox: 0, oy: 0 },
     onion: false, grid: false, gridW: 16, gridH: 16, gridColor: '#ffffff', gridAlpha: 0.22, loop: true, timelineVisible: true,
-    confirmCloseTabs: true, showTabClose: true,
+    confirmCloseTabs: true, showTabClose: true, theme: 'grey',
     dockW: 220, timelineH: 176,
     panels: { colorbar: true, palette: true, color: true, preview: true },
     panelHeights: {},
@@ -161,6 +161,7 @@
       if (typeof s.confirmCloseTabs === 'boolean') state.confirmCloseTabs = s.confirmCloseTabs;
       if (typeof s.showTabClose === 'boolean') state.showTabClose = s.showTabClose;
       if (typeof s.pixelPerfect === 'boolean') state.pixelPerfect = s.pixelPerfect;
+      if (typeof s.theme === 'string' && ['grey', 'light', 'cream', 'creamLight', 'teal', 'tealLight'].indexOf(s.theme) >= 0) state.theme = s.theme;
       if (s.dockW >= 160 && s.dockW <= 480) state.dockW = Math.round(s.dockW);
       if (s.timelineH >= 90 && s.timelineH <= 520) state.timelineH = Math.round(s.timelineH);
       if (s.panels && typeof s.panels === 'object') {
@@ -182,7 +183,7 @@
         gridW: state.gridW, gridH: state.gridH, grid: state.grid,
         gridColor: state.gridColor, gridAlpha: state.gridAlpha,
         confirmCloseTabs: state.confirmCloseTabs, showTabClose: state.showTabClose,
-        pixelPerfect: state.pixelPerfect, dockW: state.dockW, timelineH: state.timelineH,
+        pixelPerfect: state.pixelPerfect, theme: state.theme, dockW: state.dockW, timelineH: state.timelineH,
         panels: state.panels, panelHeights: state.panelHeights
       }));
     } catch (e) {}
@@ -196,14 +197,38 @@
   const overlayCanvas = document.createElement('canvas');
   const onionCanvas = document.createElement('canvas');
   const tmpCanvas = document.createElement('canvas');
-  const checkerPattern = (function () {
+  const THEMES = {
+    grey: { name: 'Dark (default)', canvasBg: '#262626', checker: ['#4a4a4a', '#3a3a3a'] },
+    light: { name: 'Light (default)', canvasBg: '#dddddd', checker: ['#f4f4f4', '#d8d8d8'] },
+    cream: { name: 'Dark Cream', canvasBg: '#1b1713', checker: ['#3c342b', '#2c2620'] },
+    creamLight: { name: 'Light Cream', canvasBg: '#f1e7d8', checker: ['#fffaf2', '#e7dac7'] },
+    teal: { name: 'Dark Teal', canvasBg: '#111a24', checker: ['#273a4c', '#1c2b3a'] },
+    tealLight: { name: 'Light Teal', canvasBg: '#e6f2f1', checker: ['#f8fdfc', '#d7ebea'] }
+  };
+  function currentTheme() { return THEMES[state.theme] || THEMES.grey; }
+  function makeCheckerPattern(a, b) {
     const c = document.createElement('canvas');
     c.width = 16; c.height = 16;
     const x = c.getContext('2d');
-    x.fillStyle = '#cfcfcf'; x.fillRect(0, 0, 16, 16);
-    x.fillStyle = '#9a9a9a'; x.fillRect(0, 0, 8, 8); x.fillRect(8, 8, 8, 8);
+    x.fillStyle = a; x.fillRect(0, 0, 16, 16);
+    x.fillStyle = b; x.fillRect(0, 0, 8, 8); x.fillRect(8, 8, 8, 8);
     return c;
-  })();
+  }
+  let checkerPattern = makeCheckerPattern('#4a4a4a', '#3a3a3a');
+  function applyTheme() {
+    const t = currentTheme();
+    document.documentElement.setAttribute('data-theme', state.theme);
+    checkerPattern = makeCheckerPattern(t.checker[0], t.checker[1]);
+    if (doc) requestRender();
+  }
+  function setTheme(id) {
+    if (!THEMES[id]) return;
+    state.theme = id;
+    applyTheme();
+    saveSettings();
+    refreshMenus();
+    toast('Theme: ' + THEMES[id].name);
+  }
 
   let view, ctx;
 
@@ -735,7 +760,7 @@
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#202125';
+    ctx.fillStyle = currentTheme().canvasBg;
     ctx.fillRect(0, 0, vw, vh);
 
     const W = doc.width, H = doc.height;
@@ -876,7 +901,7 @@
     }
     pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     pctx.imageSmoothingEnabled = false;
-    pctx.fillStyle = '#202125';
+    pctx.fillStyle = currentTheme().canvasBg;
     pctx.fillRect(0, 0, cw, ch);
     if (!doc) return;
     const W = doc.width, H = doc.height;
@@ -967,8 +992,8 @@
     const def = CURSOR_DEFS[defName] || CURSOR_DEFS.crosshair;
     const s = SKIN[def[0]];
     const sheet = new Image();
-    sheet.src = 'assets/theme/sheet.png';
-    cursorCache[defName] = 'url(assets/theme/sheet.png) ' + (-s[0] * 2 + def[1] * 2) + ' ' + (-s[1] * 2 + def[2] * 2) + ', ' + (defName === 'hand' ? 'grab' : defName === 'move' ? 'move' : 'crosshair');
+    sheet.src = 'assets/skin/icons.png';
+    cursorCache[defName] = 'url(assets/skin/icons.png) ' + (-s[0] * 2 + def[1] * 2) + ' ' + (-s[1] * 2 + def[2] * 2) + ', ' + (defName === 'hand' ? 'grab' : defName === 'move' ? 'move' : 'crosshair');
     return cursorCache[defName];
   }
 
@@ -2699,7 +2724,7 @@
     const k = scale || 1;
     el.style.width = box + 'px';
     el.style.height = box + 'px';
-    el.style.backgroundImage = 'url(assets/theme/sheet.png)';
+    el.style.backgroundImage = 'url(assets/skin/icons.png)';
     el.style.backgroundRepeat = 'no-repeat';
     el.style.backgroundSize = (304 * k) + 'px ' + (304 * k) + 'px';
     el.style.backgroundPosition = (-(s[0] * k - (box - s[2] * k) / 2)) + 'px ' + (-(s[1] * k - (box - s[3] * k) / 2)) + 'px';
@@ -2936,6 +2961,9 @@
   }
 
   function refreshMenus() {
+    Object.keys(THEMES).forEach(function (id) {
+      setMenuLabel('theme-' + id, THEMES[id].name, state.theme === id, false);
+    });
     if (!doc) return;
     const layer = ensureActiveLayer();
     const li = E.layerIndex(doc, layer.id);
@@ -3001,7 +3029,9 @@
 
   function runAction(action) {
     const panelToggle = action.indexOf('toggle-panel-') === 0;
-    if (!doc && action !== 'new' && action !== 'open' && action !== 'shortcuts' && action !== 'about' && action !== 'login' && action !== 'save-account' && action !== 'settings' && action !== 'grid-settings' && !panelToggle) return;
+    const themeAction = action.indexOf('theme-') === 0;
+    if (!doc && action !== 'new' && action !== 'open' && action !== 'shortcuts' && action !== 'about' && action !== 'login' && action !== 'save-account' && action !== 'settings' && action !== 'grid-settings' && !panelToggle && !themeAction) return;
+    if (themeAction) { setTheme(action.slice(6)); return; }
     switch (action) {
       case 'new': newSpriteDialog(); break;
       case 'open': $('file-open').click(); break;
@@ -3205,6 +3235,9 @@
   function settingsDialog(initialTab) {
     const tab = initialTab || 'general';
     const form = document.createElement('div');
+    const themeOptions = Object.keys(THEMES).map(function (id) {
+      return '<option value="' + id + '"' + (state.theme === id ? ' selected' : '') + '>' + esc(THEMES[id].name) + '</option>';
+    }).join('');
     form.innerHTML =
       '<div class="settings-tabs">' +
         '<button type="button" data-tab="general">General</button>' +
@@ -3212,8 +3245,9 @@
         '<button type="button" data-tab="tabs">Tabs</button>' +
       '</div>' +
       '<div class="settings-panel" data-panel="general">' +
+        '<div class="form-grid"><label>Theme</label><select id="set-theme">' + themeOptions + '</select></div>' +
         '<label class="settings-check"><input type="checkbox" id="set-pp"' + (state.pixelPerfect ? ' checked' : '') + '> Pixel-perfect pencil strokes</label>' +
-        '<div class="form-note">General editor preferences.</div>' +
+        '<div class="form-note">General editor preferences. Themes can also be switched from View → Theme.</div>' +
       '</div>' +
       '<div class="settings-panel" data-panel="grid">' +
         '<div class="form-grid">' +
@@ -3249,6 +3283,9 @@
           state.confirmCloseTabs = form.querySelector('#set-confirm-close').checked;
           state.showTabClose = form.querySelector('#set-show-close').checked;
           state.pixelPerfect = form.querySelector('#set-pp').checked;
+          const nextTheme = form.querySelector('#set-theme').value;
+          if (THEMES[nextTheme]) state.theme = nextTheme;
+          applyTheme();
           saveSettings();
           renderTabs();
           refreshMenus();
@@ -4139,7 +4176,7 @@
       const json = {
         frames: metaFrames,
         meta: {
-          app: 'Psepixel', version: '1.2.0', image: base + '.png', format: 'RGBA8888',
+          app: 'Psepixel', version: '1.3.0', image: base + '.png', format: 'RGBA8888',
           size: { w: sheetW, h: sheetH }, scale: '1',
           frameTags: (doc.tags || []).map(function (t) {
             return { name: t.name, from: t.from, to: t.to, direction: dirs[t.direction] || 'forward' };
@@ -4404,6 +4441,7 @@
 
   async function init() {
     loadSettings();
+    applyTheme();
     bindViewport();
     initColorUI();
     initToolbar();
