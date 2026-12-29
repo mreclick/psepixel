@@ -452,23 +452,44 @@
     handleRedirect: async function () {
       const params = new URLSearchParams(location.search);
       const code = params.get('code'), st = params.get('state');
-      if (!code) return;
+      const oauthErr = params.get('error'), oauthDesc = params.get('error_description');
       const clean = function () {
         try {
           params.delete('code'); params.delete('state');
+          params.delete('error'); params.delete('error_description');
           const q = params.toString();
           history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
         } catch (e) {}
       };
+      const showError = function (msg) {
+        const text = String(msg || 'Unknown error');
+        let hint = '<p>Check that the Cloudflare OAuth worker is reachable, then try signing in again.</p>';
+        if (/redirect_uri|callback|bad_verification_code/i.test(text)) {
+          hint = '<p>In <a href="https://github.com/settings/developers" target="_blank" rel="noopener">GitHub → Settings → Developer settings → OAuth Apps</a> set both <b>Homepage URL</b> and <b>Authorization callback URL</b> to exactly:<br><code>https://mreclick.github.io/psepixel/</code></p>';
+        }
+        openModal({
+          title: 'GitHub sign-in failed',
+          width: 540,
+          body: '<p><b>' + esc(text) + '</b></p>' + hint +
+            '<p>You can still use guest mode and save sprites as files.</p>',
+          buttons: [{ label: 'OK', primary: true }]
+        });
+      };
+      if (oauthErr) {
+        clean();
+        showError(oauthDesc || oauthErr);
+        return;
+      }
+      if (!code) return;
       let saved = null;
       try { saved = sessionStorage.getItem(GH_STATE_KEY); sessionStorage.removeItem(GH_STATE_KEY); } catch (e) {}
       if (saved && st && saved !== st) {
         clean();
-        toast('GitHub sign-in failed: state mismatch', 'error');
+        showError('GitHub sign-in failed: state mismatch. Close this tab and try signing in again.');
         return;
       }
       const cfg = ghConfig();
-      if (!cfg.oauthProxyUrl) { clean(); return; }
+      if (!cfg.oauthProxyUrl) { clean(); showError('OAuth worker URL is not configured in js/config.js'); return; }
       try {
         const res = await fetch(cfg.oauthProxyUrl, {
           method: 'POST',
@@ -476,7 +497,7 @@
           body: JSON.stringify({ code: code, redirect_uri: location.origin + location.pathname })
         });
         const data = await res.json();
-        if (!res.ok || !data.access_token) throw new Error((data && data.error) || 'No access token returned');
+        if (!res.ok || !data.access_token) throw new Error((data && (data.error_description || data.error)) || 'No access token returned');
         Auth.token = data.access_token;
         try { localStorage.setItem(GH_TOKEN_KEY, Auth.token); } catch (e) {}
         const user = await Auth.api('/user');
@@ -487,7 +508,7 @@
         toast('Signed in as ' + user.login, 'ok');
       } catch (err) {
         clean();
-        toast('GitHub sign-in failed: ' + (err && err.message ? err.message : err), 'error');
+        showError(err && err.message ? err.message : err);
       }
     },
     init: async function () {
