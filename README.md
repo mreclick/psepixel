@@ -6,7 +6,13 @@ Psepixel is an independently written pixel-art editor that runs entirely in your
 
 ## Screenshots
 
-![Psepixel editor in the dark theme](assets/screenshots/editor-dark.jpeg)
+| Dark (default) | Light (default) |
+| :---: | :---: |
+| <img src="assets/screenshots/dark-default.jpeg" alt="Psepixel editor — Dark (default)" width="420"> | <img src="assets/screenshots/light-default.jpeg" alt="Psepixel editor — Light (default)" width="420"> |
+| **Dark Cream** | **Light Cream** |
+| <img src="assets/screenshots/dark-cream.jpeg" alt="Psepixel editor — Dark Cream" width="420"> | <img src="assets/screenshots/light-cream.jpeg" alt="Psepixel editor — Light Cream" width="420"> |
+| **Dark Teal** | **Light Teal** |
+| <img src="assets/screenshots/dark-teal.jpeg" alt="Psepixel editor — Dark Teal" width="420"> | <img src="assets/screenshots/light-teal.jpeg" alt="Psepixel editor — Light Teal" width="420"> |
 
 ![Theme picker in View → Theme](assets/screenshots/themes-menu.jpeg)
 
