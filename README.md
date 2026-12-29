@@ -4,6 +4,12 @@ Psepixel is an independently written pixel-art editor that runs entirely in your
 
 **Live demo:** https://mreclick.github.io/psepixel/
 
+## Screenshots
+
+![Psepixel editor in the dark theme](assets/screenshots/editor-dark.jpeg)
+
+![Theme picker in View → Theme](assets/screenshots/themes-menu.jpeg)
+
 ## About
 
 A lightweight pixel-art editor for drawing, animating and exporting sprites. It supports layers, frames, palettes, common image formats (PNG, GIF, JPG, WebP, BMP) and saving/opening layered sprite files. Sign in with GitHub to save sprites to your account and open them anywhere.
